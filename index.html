@@ -286,6 +286,109 @@
       line-height: 1.15;
     }
 
+    .kpi-hero-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .kpi-hero-block {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .kpi-hero-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 0.01em;
+    }
+
+    .kpi-hero-sub {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      font-weight: 500;
+      margin-left: 4px;
+    }
+
+    .kpi-7d-val {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+
+    .kpi-meta-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      padding-top: 10px;
+      border-top: 1px dashed var(--border-subtle);
+    }
+
+    .kpi-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .unstake-24h-strip {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .unstake-24h-box {
+      padding: 9px 12px;
+      background: var(--bg-panel-elev);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .unstake-24h-box.alert {
+      border-color: rgba(244, 63, 94, 0.35);
+      background: rgba(244, 63, 94, 0.07);
+    }
+
+    .unstake-24h-box .u-label {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .unstake-24h-box .u-val {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .unstake-24h-box .u-sub {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .badge-24h {
+      display: inline-block;
+      margin-right: 4px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 600;
+      background: rgba(244, 63, 94, 0.18);
+      border: 1px solid rgba(244, 63, 94, 0.45);
+      color: #fda4af;
+      vertical-align: middle;
+    }
+
     .kpi-secondary {
       font-size: 14px;
       color: var(--text-secondary);
@@ -880,11 +983,23 @@
         </div>
 
         <div>
-          <div class="kpi-primary mono" id="kpiBuyback7dDaily">—</div>
+          <div class="kpi-hero-row">
+            <div class="kpi-hero-block">
+              <span class="kpi-hero-label" id="kpiBuyback24hLabel">最近 24h 回购销毁</span>
+              <div class="kpi-primary mono" id="kpiBuyback24h">—</div>
+            </div>
+            <div class="kpi-hero-block" style="text-align:right;">
+              <span class="kpi-hero-label">近 7D 日均回购 (●)</span>
+              <div class="kpi-7d-val mono" id="kpiBuyback7dDaily">—</div>
+            </div>
+          </div>
           <div class="gauge-wrap" id="kpiGaugeWrap"></div>
         </div>
 
-        <div class="kpi-meta mono" id="kpiEtfDailyNote"></div>
+        <div class="kpi-meta-stack mono">
+          <div class="kpi-meta-row" id="kpiEtfDailyNote"></div>
+          <div class="kpi-meta-row" id="kpiUnstake24hNote"></div>
+        </div>
       </article>
 
       <!-- KPI 2: 30D True Supply-Demand Net Ledger -->
@@ -978,6 +1093,7 @@
           </div>
           <span class="pill mono" id="unstakeTotalBadge">—</span>
         </div>
+        <div class="unstake-24h-strip" id="unstake24hStrip"></div>
         <div id="unstakeChartArea">
           <div class="chart-box compact"><canvas id="unstakeChart"></canvas></div>
         </div>
@@ -1182,7 +1298,10 @@
         avgDailyHype: null,
         avgDailyUsd: null,
         recent7dAvgDailyHype: null,
-        historicalAvgPriceUsd: null
+        historicalAvgPriceUsd: null,
+        latestDate: null,
+        latestHype: null,
+        latestUsd: null
       };
 
       if (rawBuybacks) {
@@ -1204,6 +1323,18 @@
           const historicalAvgPriceUsd =
             totalHype !== null && totalHype > 0 && totalUsd !== null ? totalUsd / totalHype : null;
 
+          let latestDate = null;
+          let latestHype = null;
+          let latestUsd = null;
+          for (let i = rawBuybacks.length - 1; i >= 0; i--) {
+            if (isFiniteNum(hypeSeries[i]) || isFiniteNum(usdSeries[i])) {
+              latestDate = dates[i] || null;
+              latestHype = isFiniteNum(hypeSeries[i]) ? hypeSeries[i] : null;
+              latestUsd = isFiniteNum(usdSeries[i]) ? usdSeries[i] : null;
+              break;
+            }
+          }
+
           buybacks = {
             available: true,
             dates,
@@ -1218,7 +1349,10 @@
             avgDailyHype: validHype.length > 0 ? totalHype / validHype.length : null,
             avgDailyUsd: validUsd.length > 0 ? totalUsd / validUsd.length : null,
             recent7dAvgDailyHype,
-            historicalAvgPriceUsd
+            historicalAvgPriceUsd,
+            latestDate,
+            latestHype,
+            latestUsd
           };
         }
       }
@@ -1239,6 +1373,7 @@
         netFlowHypeSeries: [],
         totalUsd: null,
         totalHype: null,
+        latestDate: null,
         latestUsd: null,
         latestHype: null,
         validDays: 0,
@@ -1282,12 +1417,16 @@
             }
           }
 
+          let latestDate = null;
           let latestUsd = null;
           let latestHype = null;
           for (let i = rawEtf.length - 1; i >= 0; i--) {
-            if (latestUsd === null && isFiniteNum(netFlowUsdSeries[i])) latestUsd = netFlowUsdSeries[i];
-            if (latestHype === null && isFiniteNum(netFlowHypeSeries[i])) latestHype = netFlowHypeSeries[i];
-            if (latestUsd !== null && latestHype !== null) break;
+            if (isFiniteNum(netFlowUsdSeries[i]) || isFiniteNum(netFlowHypeSeries[i])) {
+              latestDate = dates[i] || null;
+              latestUsd = isFiniteNum(netFlowUsdSeries[i]) ? netFlowUsdSeries[i] : null;
+              latestHype = isFiniteNum(netFlowHypeSeries[i]) ? netFlowHypeSeries[i] : null;
+              break;
+            }
           }
 
           etf = {
@@ -1297,6 +1436,7 @@
             netFlowHypeSeries,
             totalUsd: validUsd.length > 0 ? validUsd.reduce((a, b) => a + b, 0) : null,
             totalHype: validHype.length > 0 ? validHype.reduce((a, b) => a + b, 0) : null,
+            latestDate,
             latestUsd,
             latestHype,
             validDays: Math.max(validUsd.length, validHype.length),
@@ -1528,6 +1668,50 @@
       }
 
       const rawPostWatch = rawUnstake ? safeArray(rawUnstake.postUnlockWatch) : null;
+      const rawNext24h = rawUnstake && rawUnstake.next24h && typeof rawUnstake.next24h === "object" ? rawUnstake.next24h : null;
+      if (rawNext24h && isFiniteNum(rawNext24h.hypeAmount) && isFiniteNum(rawNext24h.addressCount)) {
+        const hypeAmt = Math.max(0, rawNext24h.hypeAmount);
+        unstaking.next24h = {
+          exact: true,
+          hypeAmount: hypeAmt,
+          usdValue: isFiniteNum(rawNext24h.usdValue)
+            ? rawNext24h.usdValue
+            : spotPriceUsd !== null
+              ? hypeAmt * spotPriceUsd
+              : null,
+          addressCount: Math.max(0, Math.round(rawNext24h.addressCount)),
+          whaleCount: isFiniteNum(rawNext24h.whaleCount) ? Math.max(0, Math.round(rawNext24h.whaleCount)) : null,
+          txCount: isFiniteNum(rawNext24h.txCount) ? Math.max(0, Math.round(rawNext24h.txCount)) : null
+        };
+      } else if (unstaking.whalesAvailable) {
+        const within24h = unstaking.whales.filter(
+          (w) => w.remainingMs !== null && w.remainingMs > 0 && w.remainingMs <= 24 * 3600000
+        );
+        const addrMap = new Map();
+        for (const w of within24h) {
+          addrMap.set(w.addrKey, (addrMap.get(w.addrKey) || 0) + (w.amountHype || 0));
+        }
+        const hypeAmt = Array.from(addrMap.values()).reduce((a, b) => a + b, 0);
+        unstaking.next24h = {
+          exact: false,
+          hypeAmount: hypeAmt,
+          usdValue: spotPriceUsd !== null ? hypeAmt * spotPriceUsd : null,
+          addressCount: addrMap.size,
+          whaleCount: Array.from(addrMap.values()).filter((v) => v >= 10000).length,
+          txCount: within24h.length
+        };
+      } else if (unstaking.scheduleAvailable && unstaking.total7dHype === 0) {
+        unstaking.next24h = {
+          exact: false,
+          hypeAmount: 0,
+          usdValue: 0,
+          addressCount: 0,
+          whaleCount: 0,
+          txCount: 0
+        };
+      } else {
+        unstaking.next24h = null;
+      }
       if (rawPostWatch) {
         unstaking.postUnlockWatch = rawPostWatch
           .filter((p) => p && typeof p === "object")
@@ -2274,11 +2458,14 @@
       const th = m.thresholds;
       const se = m.stakingEmission;
       const zoneBadge = document.getElementById("kpiZoneBadge");
+      const buyback24hLabelEl = document.getElementById("kpiBuyback24hLabel");
+      const buyback24hEl = document.getElementById("kpiBuyback24h");
       const buyback7dEl = document.getElementById("kpiBuyback7dDaily");
       const gaugeSubEl = document.getElementById("kpiGaugeSub");
       const posModeEl = document.getElementById("kpiPosModeNote");
       const gaugeWrapEl = document.getElementById("kpiGaugeWrap");
       const etfDailyEl = document.getElementById("kpiEtfDailyNote");
+      const unstake24hEl = document.getElementById("kpiUnstake24hNote");
 
       posModeEl.textContent = se.label;
       posModeEl.className = `scenario-note mono ${se.sourceMode === "fallback" ? "text-warn" : "text-pos"}`;
@@ -2292,11 +2479,29 @@
           ? `30D 日均回购：${fmtWan(th.avg30dBuybackDaily)}/日${nextClaimTxt}`
           : `30D 日均回购：${PENDING_TEXT}${nextClaimTxt}`;
 
+      if (buyback24hLabelEl) {
+        buyback24hLabelEl.textContent = m.buybacks.latestDate
+          ? `最近 24h 回购销毁 (${m.buybacks.latestDate.slice(5)})`
+          : "最近 24h 回购销毁";
+      }
+
+      if (m.buybacks.latestHype !== null) {
+        const usdSub = m.buybacks.latestUsd !== null
+          ? `<span class="kpi-hero-sub">${fmtCompact(m.buybacks.latestUsd, "$")}</span>`
+          : "";
+        buyback24hEl.innerHTML = `${fmtWan(m.buybacks.latestHype)} HYPE${usdSub}`;
+        buyback24hEl.className = "kpi-primary mono text-pos";
+      } else {
+        buyback24hEl.innerHTML = `<span class="pending-inline">${PENDING_TEXT}</span>`;
+        buyback24hEl.className = "kpi-primary mono";
+      }
+
       if (th.recent7dBuybackDaily !== null) {
-        buyback7dEl.textContent = `${fmtWan(th.recent7dBuybackDaily)} HYPE/日`;
-        buyback7dEl.className = `kpi-primary mono ${th.zone7d === "green" ? "text-pos" : th.zone7d === "yellow" ? "text-warn" : th.zone7d === "red" ? "text-neg" : ""}`;
+        buyback7dEl.textContent = `${fmtWan(th.recent7dBuybackDaily)}/日`;
+        buyback7dEl.className = `kpi-7d-val mono ${th.zone7d === "green" ? "text-pos" : th.zone7d === "yellow" ? "text-warn" : th.zone7d === "red" ? "text-neg" : ""}`;
       } else {
         buyback7dEl.innerHTML = `<span class="pending-inline">${PENDING_TEXT}</span>`;
+        buyback7dEl.className = "kpi-7d-val mono";
       }
 
       if (th.zone7d === "green") {
@@ -2359,10 +2564,32 @@
         gaugeWrapEl.innerHTML = `<div class="pending-inline" style="padding:10px 0;">双门槛刻度尺：${PENDING_TEXT}</div>`;
       }
 
-      etfDailyEl.innerHTML =
-        th.etfDailyAvgHype !== null
-          ? `<span>30D ETF 折合日均：<strong class="${th.etfDailyAvgHype >= 0 ? "text-pos" : "text-neg"}">${fmtWan(th.etfDailyAvgHype, true)} HYPE/日</strong>（外生买盘，不计入内生红线）</span>`
-          : `<span>30D ETF 折合日均：<span class="pending-inline">${PENDING_TEXT}</span>（外生买盘）</span>`;
+      if (m.etf.available && (m.etf.latestUsd !== null || m.etf.latestHype !== null)) {
+        const dtTag = m.etf.latestDate ? ` (${escapeHtml(m.etf.latestDate.slice(5))})` : "";
+        const signVal = m.etf.latestUsd !== null ? m.etf.latestUsd : m.etf.latestHype;
+        const etfCls = signVal > 0 ? "text-pos" : signVal < 0 ? "text-neg" : "";
+        const usdTxt = m.etf.latestUsd !== null ? fmtCompact(m.etf.latestUsd, "$", "", true) : "";
+        const hypeTxt = m.etf.latestHype !== null ? `${fmtWan(m.etf.latestHype, true)} HYPE` : "";
+        const valCombined = usdTxt && hypeTxt ? `${usdTxt} (${hypeTxt})` : (usdTxt || hypeTxt);
+        etfDailyEl.innerHTML = `<span>前一日 ETF${dtTag}</span><strong class="${etfCls}">${valCombined}</strong>`;
+      } else {
+        etfDailyEl.innerHTML = `<span>前一日 ETF</span><span class="pending-inline">${PENDING_TEXT}</span>`;
+      }
+
+      if (unstake24hEl) {
+        const n24 = m.unstaking.next24h;
+        if (n24) {
+          if (n24.hypeAmount > 0) {
+            const addrPart = `${n24.addressCount} 个地址`;
+            const valCls = n24.hypeAmount >= 500000 ? "text-neg" : "text-warn";
+            unstake24hEl.innerHTML = `<span>24h 排队解质押</span><strong class="${valCls}">有排队 · ${fmtWan(n24.hypeAmount)} HYPE (${addrPart})</strong>`;
+          } else {
+            unstake24hEl.innerHTML = `<span>24h 排队解质押</span><strong class="text-pos">无排队解质押</strong>`;
+          }
+        } else {
+          unstake24hEl.innerHTML = `<span>24h 排队解质押</span><span class="pending-inline">${PENDING_TEXT}</span>`;
+        }
+      }
 
       // -----------------------------------------------------------------------
       // KPI 2: 30D True Supply-Demand Net Ledger (6-Row Aligned Accounting Table)
@@ -2629,11 +2856,59 @@
     }
 
     function renderModule4Unstaking(m) {
+      const strip24h = document.getElementById("unstake24hStrip");
       const chartArea = document.getElementById("unstakeChartArea");
       const tableArea = document.getElementById("unstakeTableArea");
       const badge = document.getElementById("unstakeTotalBadge");
       const subEl = document.getElementById("unstakeSubSummary");
       destroyChart("unstakeChart");
+
+      if (strip24h) {
+        const n24 = m.unstaking.next24h;
+        if (!n24) {
+          strip24h.innerHTML = `
+            <div class="unstake-24h-box">
+              <span class="u-label">未来 24h 即将流通币数</span>
+              <span class="u-val mono"><span class="pending-inline">${PENDING_TEXT}</span></span>
+              <span class="u-sub">队列数据暂不可用</span>
+            </div>
+            <div class="unstake-24h-box">
+              <span class="u-label">未来 24h 到期地址数</span>
+              <span class="u-val mono"><span class="pending-inline">${PENDING_TEXT}</span></span>
+              <span class="u-sub">队列数据暂不可用</span>
+            </div>
+          `;
+        } else {
+          const has24h = n24.hypeAmount > 0;
+          const boxCls = has24h ? "unstake-24h-box alert" : "unstake-24h-box";
+          const valCls = has24h ? (n24.hypeAmount >= 500000 ? "text-neg" : "text-warn") : "text-pos";
+          const amtText = has24h ? `${fmtInt(n24.hypeAmount)} HYPE` : "0 HYPE";
+          const usdSub = has24h && n24.usdValue !== null
+            ? `约 ${fmtCompact(n24.usdValue, "$")}（${fmtWan(n24.hypeAmount)}）`
+            : has24h
+              ? `折合 ${fmtWan(n24.hypeAmount)}`
+              : "未来 24h 无冷却到期释放";
+          const addrDetailParts = [];
+          if (n24.whaleCount !== null && n24.whaleCount > 0) addrDetailParts.push(`含 ${n24.whaleCount} 个巨鲸 (≥1万)`);
+          if (n24.txCount !== null && n24.txCount > 0) addrDetailParts.push(`共 ${n24.txCount} 笔`);
+          const scopeTag = n24.exact ? "全量队列去重" : "基于大户样本统计";
+          const addrSub = has24h
+            ? `${addrDetailParts.length ? addrDetailParts.join(" · ") + " · " : ""}${scopeTag}`
+            : `全量队列 0 笔到期`;
+          strip24h.innerHTML = `
+            <div class="${boxCls}">
+              <span class="u-label">未来 24h 即将流通币数</span>
+              <span class="u-val mono ${valCls}">${amtText}</span>
+              <span class="u-sub mono">${usdSub}</span>
+            </div>
+            <div class="${boxCls}">
+              <span class="u-label">未来 24h 到期地址数</span>
+              <span class="u-val mono ${has24h ? "" : "text-pos"}">${n24.addressCount} 个地址</span>
+              <span class="u-sub mono">${addrSub}</span>
+            </div>
+          `;
+        }
+      }
 
       if (!m.unstaking.scheduleAvailable) {
         badge.textContent = PENDING_TEXT;
@@ -2736,7 +3011,7 @@
               <td>${labelHtml}</td>
               <td class="num mono">${w.amountHype !== null ? fmtInt(w.amountHype) : PENDING_TEXT}</td>
               <td class="num mono">${w.usdValue !== null ? fmtCompact(w.usdValue, "$") : PENDING_TEXT}</td>
-              <td class="num mono ${w.remainingMs !== null && w.remainingMs < 72 * 3600000 ? "text-neg" : "text-warn"}">${fmtCountdown(w.remainingMs)}</td>
+              <td class="num mono ${w.remainingMs !== null && w.remainingMs < 72 * 3600000 ? "text-neg" : "text-warn"}">${w.remainingMs !== null && w.remainingMs > 0 && w.remainingMs <= 24 * 3600000 ? `<span class="badge-24h">24h内</span>` : ""}${fmtCountdown(w.remainingMs)}</td>
             </tr>
           `;
           })

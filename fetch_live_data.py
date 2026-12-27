@@ -590,7 +590,23 @@ def fetch_all():
                     }
                 )
 
-            unstaking = {"schedule7d": schedule_7d, "whales": whales}
+            # Exact next 24h expiring unstaking queue across ALL queued addresses
+            cutoff_24h_ms = now_ms + 86400 * 1000
+            upcoming_24h = [item for item in upcoming if int(item["time"]) <= cutoff_24h_ms]
+            addr_totals_24h = {}
+            for item in upcoming_24h:
+                addr_key = str(item.get("user", "Unknown")).lower()
+                addr_totals_24h[addr_key] = addr_totals_24h.get(addr_key, 0.0) + (item["wei"] / 1e8)
+            next_24h_hype = round(sum(addr_totals_24h.values()), 2)
+            next_24h = {
+                "hypeAmount": next_24h_hype,
+                "usdValue": round(next_24h_hype * spot_price, 2) if spot_price else None,
+                "addressCount": len(addr_totals_24h),
+                "whaleCount": sum(1 for amt in addr_totals_24h.values() if amt >= 10000),
+                "txCount": len(upcoming_24h),
+            }
+
+            unstaking = {"schedule7d": schedule_7d, "whales": whales, "next24h": next_24h}
 
     # -------------------------------------------------------------------------
     # 4. Monthly Unlocks & Actual Distributions (DefiLlama Unlocks — last 6m)
