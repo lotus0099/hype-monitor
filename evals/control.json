@@ -1,0 +1,600 @@
+{
+  "meta": {
+    "asOf": "2026-12-22T00:00:00Z",
+    "source": "evals/control.json (Baseline Normal Scenario)",
+    "currency": "USD",
+    "totalSupplyHype": 1000000000,
+    "circulatingSupplyHype": 334250000
+  },
+  "market": {
+    "priceUsd": 28.45,
+    "priceChange24hPct": 2.35,
+    "openInterestUsd": 1480000000,
+    "fundingRate8hPct": 0.0105,
+    "volume24hUsd": 625000000
+  },
+  "buybacks30d": [
+    {
+      "date": "2026-11-23",
+      "hypeAmount": 96000,
+      "usdValue": 2572800.0,
+      "avgPriceUsd": 26.8
+    },
+    {
+      "date": "2026-11-24",
+      "hypeAmount": 102175,
+      "usdValue": 2767920.75,
+      "avgPriceUsd": 27.09
+    },
+    {
+      "date": "2026-11-25",
+      "hypeAmount": 107352,
+      "usdValue": 2926415.52,
+      "avgPriceUsd": 27.26
+    },
+    {
+      "date": "2026-11-26",
+      "hypeAmount": 110778,
+      "usdValue": 3022023.84,
+      "avgPriceUsd": 27.28
+    },
+    {
+      "date": "2026-11-27",
+      "hypeAmount": 103729,
+      "usdValue": 2817279.64,
+      "avgPriceUsd": 27.16
+    },
+    {
+      "date": "2026-11-28",
+      "hypeAmount": 103187,
+      "usdValue": 2783985.26,
+      "avgPriceUsd": 26.98
+    },
+    {
+      "date": "2026-11-29",
+      "hypeAmount": 101399,
+      "usdValue": 2722563.15,
+      "avgPriceUsd": 26.85
+    },
+    {
+      "date": "2026-11-30",
+      "hypeAmount": 99318,
+      "usdValue": 2669667.84,
+      "avgPriceUsd": 26.88
+    },
+    {
+      "date": "2026-12-01",
+      "hypeAmount": 89567,
+      "usdValue": 2423683.02,
+      "avgPriceUsd": 27.06
+    },
+    {
+      "date": "2026-12-02",
+      "hypeAmount": 89790,
+      "usdValue": 2455756.5,
+      "avgPriceUsd": 27.35
+    },
+    {
+      "date": "2026-12-03",
+      "hypeAmount": 92049,
+      "usdValue": 2543313.87,
+      "avgPriceUsd": 27.63
+    },
+    {
+      "date": "2026-12-04",
+      "hypeAmount": 96302,
+      "usdValue": 2678158.62,
+      "avgPriceUsd": 27.81
+    },
+    {
+      "date": "2026-12-05",
+      "hypeAmount": 93624,
+      "usdValue": 2604619.68,
+      "avgPriceUsd": 27.82
+    },
+    {
+      "date": "2026-12-06",
+      "hypeAmount": 99928,
+      "usdValue": 2767006.32,
+      "avgPriceUsd": 27.69
+    },
+    {
+      "date": "2026-12-07",
+      "hypeAmount": 105784,
+      "usdValue": 2910117.84,
+      "avgPriceUsd": 27.51
+    },
+    {
+      "date": "2026-12-08",
+      "hypeAmount": 110272,
+      "usdValue": 3020350.08,
+      "avgPriceUsd": 27.39
+    },
+    {
+      "date": "2026-12-09",
+      "hypeAmount": 104409,
+      "usdValue": 2862894.78,
+      "avgPriceUsd": 27.42
+    },
+    {
+      "date": "2026-12-10",
+      "hypeAmount": 104887,
+      "usdValue": 2894881.2,
+      "avgPriceUsd": 27.6
+    },
+    {
+      "date": "2026-12-11",
+      "hypeAmount": 103703,
+      "usdValue": 2892276.67,
+      "avgPriceUsd": 27.89
+    },
+    {
+      "date": "2026-12-12",
+      "hypeAmount": 101661,
+      "usdValue": 2863790.37,
+      "avgPriceUsd": 28.17
+    },
+    {
+      "date": "2026-12-13",
+      "hypeAmount": 91375,
+      "usdValue": 2590481.25,
+      "avgPriceUsd": 28.35
+    },
+    {
+      "date": "2026-12-14",
+      "hypeAmount": 90622,
+      "usdValue": 2570039.92,
+      "avgPriceUsd": 28.36
+    },
+    {
+      "date": "2026-12-15",
+      "hypeAmount": 91700,
+      "usdValue": 2588691.0,
+      "avgPriceUsd": 28.23
+    },
+    {
+      "date": "2026-12-16",
+      "hypeAmount": 94858,
+      "usdValue": 2660766.9,
+      "avgPriceUsd": 28.05
+    },
+    {
+      "date": "2026-12-17",
+      "hypeAmount": 91439,
+      "usdValue": 2553891.27,
+      "avgPriceUsd": 27.93
+    },
+    {
+      "date": "2026-12-18",
+      "hypeAmount": 97536,
+      "usdValue": 2727106.56,
+      "avgPriceUsd": 27.96
+    },
+    {
+      "date": "2026-12-19",
+      "hypeAmount": 103771,
+      "usdValue": 2921153.65,
+      "avgPriceUsd": 28.15
+    },
+    {
+      "date": "2026-12-20",
+      "hypeAmount": 109132,
+      "usdValue": 3103714.08,
+      "avgPriceUsd": 28.44
+    },
+    {
+      "date": "2026-12-21",
+      "hypeAmount": 104420,
+      "usdValue": 2998942.4,
+      "avgPriceUsd": 28.72
+    },
+    {
+      "date": "2026-12-22",
+      "hypeAmount": 106046,
+      "usdValue": 3063668.94,
+      "avgPriceUsd": 28.89
+    }
+  ],
+  "etfFlows": [
+    {
+      "date": "2026-11-23",
+      "netFlowUsd": 1393600.0,
+      "netFlowHype": 52000
+    },
+    {
+      "date": "2026-11-24",
+      "netFlowUsd": 1978518.15,
+      "netFlowHype": 73035
+    },
+    {
+      "date": "2026-11-25",
+      "netFlowUsd": 2174421.16,
+      "netFlowHype": 79766
+    },
+    {
+      "date": "2026-11-26",
+      "netFlowUsd": 1844537.2,
+      "netFlowHype": 67615
+    },
+    {
+      "date": "2026-11-27",
+      "netFlowUsd": 1217963.04,
+      "netFlowHype": 44844
+    },
+    {
+      "date": "2026-11-28",
+      "netFlowUsd": 726841.2,
+      "netFlowHype": 26940
+    },
+    {
+      "date": "2026-11-29",
+      "netFlowUsd": -483300.0,
+      "netFlowHype": -18000
+    },
+    {
+      "date": "2026-11-30",
+      "netFlowUsd": 1151592.96,
+      "netFlowHype": 42842
+    },
+    {
+      "date": "2026-12-01",
+      "netFlowUsd": 1781495.1,
+      "netFlowHype": 65835
+    },
+    {
+      "date": "2026-12-02",
+      "netFlowUsd": 2172109.65,
+      "netFlowHype": 79419
+    },
+    {
+      "date": "2026-12-03",
+      "netFlowUsd": 2054483.91,
+      "netFlowHype": 74357
+    },
+    {
+      "date": "2026-12-04",
+      "netFlowUsd": 1504270.71,
+      "netFlowHype": 54091
+    },
+    {
+      "date": "2026-12-05",
+      "netFlowUsd": 901451.46,
+      "netFlowHype": 32403
+    },
+    {
+      "date": "2026-12-06",
+      "netFlowUsd": 665695.29,
+      "netFlowHype": 24041
+    },
+    {
+      "date": "2026-12-07",
+      "netFlowUsd": -715260.0,
+      "netFlowHype": -26000
+    },
+    {
+      "date": "2026-12-08",
+      "netFlowUsd": 1564297.68,
+      "netFlowHype": 57112
+    },
+    {
+      "date": "2026-12-09",
+      "netFlowUsd": 2085455.52,
+      "netFlowHype": 76056
+    },
+    {
+      "date": "2026-12-10",
+      "netFlowUsd": 2170491.6,
+      "netFlowHype": 78641
+    },
+    {
+      "date": "2026-12-11",
+      "netFlowUsd": 1760082.12,
+      "netFlowHype": 63108
+    },
+    {
+      "date": "2026-12-12",
+      "netFlowUsd": 1127419.74,
+      "netFlowHype": 40022
+    },
+    {
+      "date": "2026-12-13",
+      "netFlowUsd": 711018.0,
+      "netFlowHype": 25080
+    },
+    {
+      "date": "2026-12-14",
+      "netFlowUsd": 806700.2,
+      "netFlowHype": 28445
+    },
+    {
+      "date": "2026-12-15",
+      "netFlowUsd": -621060.0,
+      "netFlowHype": -22000
+    },
+    {
+      "date": "2026-12-16",
+      "netFlowUsd": 1964818.35,
+      "netFlowHype": 70047
+    },
+    {
+      "date": "2026-12-17",
+      "netFlowUsd": 2234232.42,
+      "netFlowHype": 79994
+    },
+    {
+      "date": "2026-12-18",
+      "netFlowUsd": 1982447.88,
+      "netFlowHype": 70903
+    },
+    {
+      "date": "2026-12-19",
+      "netFlowUsd": 1378167.7,
+      "netFlowHype": 48958
+    },
+    {
+      "date": "2026-12-20",
+      "netFlowUsd": 827063.64,
+      "netFlowHype": 29081
+    },
+    {
+      "date": "2026-12-21",
+      "netFlowUsd": 711940.08,
+      "netFlowHype": 24789
+    },
+    {
+      "date": "2026-12-22",
+      "netFlowUsd": 1126767.78,
+      "netFlowHype": 39002
+    }
+  ],
+  "protocolRevenue30d": [
+    {
+      "date": "2026-11-23",
+      "feeRevenueUsd": 2680000.0
+    },
+    {
+      "date": "2026-11-24",
+      "feeRevenueUsd": 2891141.08
+    },
+    {
+      "date": "2026-11-25",
+      "feeRevenueUsd": 3079026.33
+    },
+    {
+      "date": "2026-11-26",
+      "feeRevenueUsd": 3209483.45
+    },
+    {
+      "date": "2026-11-27",
+      "feeRevenueUsd": 3016556.07
+    },
+    {
+      "date": "2026-11-28",
+      "feeRevenueUsd": 2993049.43
+    },
+    {
+      "date": "2026-11-29",
+      "feeRevenueUsd": 2922620.55
+    },
+    {
+      "date": "2026-11-30",
+      "feeRevenueUsd": 2847202.03
+    },
+    {
+      "date": "2026-12-01",
+      "feeRevenueUsd": 2561186.77
+    },
+    {
+      "date": "2026-12-02",
+      "feeRevenueUsd": 2572764.83
+    },
+    {
+      "date": "2026-12-03",
+      "feeRevenueUsd": 2650935.06
+    },
+    {
+      "date": "2026-12-04",
+      "feeRevenueUsd": 2791919.6
+    },
+    {
+      "date": "2026-12-05",
+      "feeRevenueUsd": 2729850.85
+    },
+    {
+      "date": "2026-12-06",
+      "feeRevenueUsd": 2925543.48
+    },
+    {
+      "date": "2026-12-07",
+      "feeRevenueUsd": 3105083.98
+    },
+    {
+      "date": "2026-12-08",
+      "feeRevenueUsd": 3243039.74
+    },
+    {
+      "date": "2026-12-09",
+      "feeRevenueUsd": 3077621.4
+    },
+    {
+      "date": "2026-12-10",
+      "feeRevenueUsd": 3098495.7
+    },
+    {
+      "date": "2026-12-11",
+      "feeRevenueUsd": 3070080.21
+    },
+    {
+      "date": "2026-12-12",
+      "feeRevenueUsd": 3011655.54
+    },
+    {
+      "date": "2026-12-13",
+      "feeRevenueUsd": 2705017.62
+    },
+    {
+      "date": "2026-12-14",
+      "feeRevenueUsd": 2677148.57
+    },
+    {
+      "date": "2026-12-15",
+      "feeRevenueUsd": 2704756.82
+    },
+    {
+      "date": "2026-12-16",
+      "feeRevenueUsd": 2800918.64
+    },
+    {
+      "date": "2026-12-17",
+      "feeRevenueUsd": 2713722.06
+    },
+    {
+      "date": "2026-12-18",
+      "feeRevenueUsd": 2921050.65
+    },
+    {
+      "date": "2026-12-19",
+      "feeRevenueUsd": 3140730.49
+    },
+    {
+      "date": "2026-12-20",
+      "feeRevenueUsd": 3330953.7
+    },
+    {
+      "date": "2026-12-21",
+      "feeRevenueUsd": 3196860.61
+    },
+    {
+      "date": "2026-12-22",
+      "feeRevenueUsd": 3235765.89
+    }
+  ],
+  "unstaking": {
+    "schedule7d": [
+      {
+        "date": "2026-12-23",
+        "hypeAmount": 115000,
+        "usdValue": 3271750.0,
+        "whaleCount": 2
+      },
+      {
+        "date": "2026-12-24",
+        "hypeAmount": 90000,
+        "usdValue": 2560500.0,
+        "whaleCount": 1
+      },
+      {
+        "date": "2026-12-25",
+        "hypeAmount": 140000,
+        "usdValue": 3983000.0,
+        "whaleCount": 2
+      },
+      {
+        "date": "2026-12-26",
+        "hypeAmount": 85000,
+        "usdValue": 2418250.0,
+        "whaleCount": 1
+      },
+      {
+        "date": "2026-12-27",
+        "hypeAmount": 110000,
+        "usdValue": 3129500.0,
+        "whaleCount": 1
+      },
+      {
+        "date": "2026-12-28",
+        "hypeAmount": 95000,
+        "usdValue": 2702750.0,
+        "whaleCount": 1
+      },
+      {
+        "date": "2026-12-29",
+        "hypeAmount": 125000,
+        "usdValue": 3556250.0,
+        "whaleCount": 2
+      }
+    ],
+    "whales": [
+      {
+        "address": "0x7a3b19c04e2d881fa9c20e5b41d0f8723a91f402",
+        "amountHype": 75000,
+        "unlockTimestamp": "2026-12-23T09:30:00Z",
+        "label": "Early Validator A"
+      },
+      {
+        "address": "0x19f4e28b7701c3a6d5e80912b4f7c2208e61ab90",
+        "amountHype": 90000,
+        "unlockTimestamp": "2026-12-24T15:00:00Z",
+        "label": "Market Maker Vault"
+      },
+      {
+        "address": "0x5c82d10a3f99b4e172c08a6d33e1f490b72c88d1",
+        "amountHype": 105000,
+        "unlockTimestamp": "2026-12-25T11:15:00Z",
+        "label": "Institutional Staker"
+      },
+      {
+        "address": "0x8e40b7c2119a6f5d02e38b9c4410d7e8a2f391c7",
+        "amountHype": 85000,
+        "unlockTimestamp": "2026-12-26T18:45:00Z",
+        "label": "Quant Fund B"
+      },
+      {
+        "address": "0x3b17a9e0442c8d1f65b09a2e71c3d804f920e5a3",
+        "amountHype": 110000,
+        "unlockTimestamp": "2026-12-27T08:00:00Z",
+        "label": "Treasury Rebalance"
+      },
+      {
+        "address": "0x9d25c6f1880a4b7e31c90d5f22a8e416c0b731e9",
+        "amountHype": 95000,
+        "unlockTimestamp": "2026-12-28T20:30:00Z",
+        "label": "Early Contributor"
+      }
+    ]
+  },
+  "unlocksMonthly6m": [
+    {
+      "month": "2026-07",
+      "nominalUnlockHype": 9500000,
+      "claimedHype": 2660000,
+      "estimatedSellHype": 980000,
+      "avgPriceUsd": 24.8
+    },
+    {
+      "month": "2026-08",
+      "nominalUnlockHype": 9500000,
+      "claimedHype": 2850000,
+      "estimatedSellHype": 1050000,
+      "avgPriceUsd": 25.4
+    },
+    {
+      "month": "2026-09",
+      "nominalUnlockHype": 10000000,
+      "claimedHype": 2900000,
+      "estimatedSellHype": 1100000,
+      "avgPriceUsd": 26.1
+    },
+    {
+      "month": "2026-10",
+      "nominalUnlockHype": 10000000,
+      "claimedHype": 2700000,
+      "estimatedSellHype": 990000,
+      "avgPriceUsd": 26.9
+    },
+    {
+      "month": "2026-11",
+      "nominalUnlockHype": 10500000,
+      "claimedHype": 2835000,
+      "estimatedSellHype": 1020000,
+      "avgPriceUsd": 27.6
+    },
+    {
+      "month": "2026-12",
+      "nominalUnlockHype": 12000000,
+      "claimedHype": 2400000,
+      "estimatedSellHype": 950000,
+      "avgPriceUsd": 28.45
+    }
+  ]
+}

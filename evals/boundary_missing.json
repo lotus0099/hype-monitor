@@ -1,0 +1,248 @@
+{
+  "meta": {
+    "asOf": "2026-12-22T00:00:00Z",
+    "source": "evals/boundary_missing.json (Missing Fields & Division-by-Zero Boundary)",
+    "currency": "USD",
+    "totalSupplyHype": 1000000000,
+    "circulatingSupplyHype": 334250000
+  },
+  "market": {
+    "priceUsd": 27.8,
+    "priceChange24hPct": null,
+    "openInterestUsd": null,
+    "fundingRate8hPct": null,
+    "volume24hUsd": 540000000
+  },
+  "buybacks30d": [
+    {
+      "date": "2026-11-23",
+      "hypeAmount": 88000,
+      "usdValue": 2384800.0,
+      "avgPriceUsd": 27.1
+    },
+    {
+      "date": "2026-11-24",
+      "hypeAmount": 91200,
+      "usdValue": 2474256.0,
+      "avgPriceUsd": 27.13
+    },
+    {
+      "date": "2026-11-25",
+      "hypeAmount": 94400,
+      "usdValue": 2563904.0,
+      "avgPriceUsd": 27.16
+    },
+    {
+      "date": "2026-11-26",
+      "hypeAmount": 97600,
+      "usdValue": 2653744.0,
+      "avgPriceUsd": 27.19
+    },
+    {
+      "date": "2026-11-27",
+      "hypeAmount": 100800,
+      "usdValue": 2743776.0,
+      "avgPriceUsd": 27.22
+    },
+    {
+      "date": "2026-11-28",
+      "hypeAmount": null,
+      "usdValue": null,
+      "avgPriceUsd": null
+    },
+    {
+      "date": "2026-11-29",
+      "hypeAmount": 91200,
+      "usdValue": 2487936.0,
+      "avgPriceUsd": 27.28
+    },
+    {
+      "date": "2026-11-30",
+      "hypeAmount": 94400,
+      "usdValue": 2578064.0,
+      "avgPriceUsd": 27.31
+    },
+    {
+      "date": "2026-12-01",
+      "hypeAmount": 97600,
+      "usdValue": 2668384.0,
+      "avgPriceUsd": 27.34
+    },
+    {
+      "date": "2026-12-02",
+      "hypeAmount": 100800,
+      "usdValue": 2758896.0,
+      "avgPriceUsd": 27.37
+    },
+    {
+      "date": "2026-12-03",
+      "hypeAmount": 88000,
+      "usdValue": 2411200.0,
+      "avgPriceUsd": 27.4
+    },
+    {
+      "date": "2026-12-04",
+      "hypeAmount": 91200,
+      "usdValue": 2501616.0,
+      "avgPriceUsd": 27.43
+    },
+    {
+      "date": "2026-12-05",
+      "hypeAmount": 94400,
+      "usdValue": 2592224.0,
+      "avgPriceUsd": 27.46
+    },
+    {
+      "date": "2026-12-06",
+      "hypeAmount": null,
+      "usdValue": null,
+      "avgPriceUsd": null
+    },
+    {
+      "date": "2026-12-07",
+      "hypeAmount": 100800,
+      "usdValue": 2774016.0,
+      "avgPriceUsd": 27.52
+    },
+    {
+      "date": "2026-12-08",
+      "hypeAmount": 88000,
+      "usdValue": 2424400.0,
+      "avgPriceUsd": 27.55
+    },
+    {
+      "date": "2026-12-09",
+      "hypeAmount": 91200,
+      "usdValue": 2515296.0,
+      "avgPriceUsd": 27.58
+    },
+    {
+      "date": "2026-12-10",
+      "hypeAmount": 94400,
+      "usdValue": 2606384.0,
+      "avgPriceUsd": 27.61
+    },
+    {
+      "date": "2026-12-11",
+      "hypeAmount": 97600,
+      "usdValue": 2697664.0,
+      "avgPriceUsd": 27.64
+    },
+    {
+      "date": "2026-12-12",
+      "hypeAmount": 100800,
+      "usdValue": 2789136.0,
+      "avgPriceUsd": 27.67
+    },
+    {
+      "date": "2026-12-13",
+      "hypeAmount": 88000,
+      "usdValue": 2437600.0,
+      "avgPriceUsd": 27.7
+    },
+    {
+      "date": "2026-12-14",
+      "hypeAmount": null,
+      "usdValue": null,
+      "avgPriceUsd": null
+    },
+    {
+      "date": "2026-12-15",
+      "hypeAmount": 94400,
+      "usdValue": 2620544.0,
+      "avgPriceUsd": 27.76
+    },
+    {
+      "date": "2026-12-16",
+      "hypeAmount": 97600,
+      "usdValue": 2712304.0,
+      "avgPriceUsd": 27.79
+    },
+    {
+      "date": "2026-12-17",
+      "hypeAmount": 100800,
+      "usdValue": 2804256.0,
+      "avgPriceUsd": 27.82
+    },
+    {
+      "date": "2026-12-18",
+      "hypeAmount": 88000,
+      "usdValue": 2450800.0,
+      "avgPriceUsd": 27.85
+    },
+    {
+      "date": "2026-12-19",
+      "hypeAmount": 91200,
+      "usdValue": 2542656.0,
+      "avgPriceUsd": 27.88
+    },
+    {
+      "date": "2026-12-20",
+      "hypeAmount": 94400,
+      "usdValue": 2634704.0,
+      "avgPriceUsd": 27.91
+    },
+    {
+      "date": "2026-12-21",
+      "hypeAmount": null,
+      "usdValue": null,
+      "avgPriceUsd": null
+    },
+    {
+      "date": "2026-12-22",
+      "hypeAmount": 100800,
+      "usdValue": 2819376.0,
+      "avgPriceUsd": 27.97
+    }
+  ],
+  "etfFlows": null,
+  "protocolRevenue30d": [],
+  "unstaking": {
+    "schedule7d": null,
+    "whales": []
+  },
+  "unlocksMonthly6m": [
+    {
+      "month": "2026-07",
+      "nominalUnlockHype": 9000000,
+      "claimedHype": 2340000,
+      "estimatedSellHype": 900000,
+      "avgPriceUsd": 25.2
+    },
+    {
+      "month": "2026-08",
+      "nominalUnlockHype": 0,
+      "claimedHype": 0,
+      "estimatedSellHype": 0,
+      "avgPriceUsd": 25.8
+    },
+    {
+      "month": "2026-09",
+      "nominalUnlockHype": 9500000,
+      "claimedHype": 2850000,
+      "estimatedSellHype": 1080000,
+      "avgPriceUsd": 26.3
+    },
+    {
+      "month": "2026-10",
+      "nominalUnlockHype": 10000000,
+      "claimedHype": 2600000,
+      "estimatedSellHype": 960000,
+      "avgPriceUsd": 26.9
+    },
+    {
+      "month": "2026-11",
+      "nominalUnlockHype": 9500000,
+      "claimedHype": null,
+      "estimatedSellHype": null,
+      "avgPriceUsd": 27.4
+    },
+    {
+      "month": "2026-12",
+      "nominalUnlockHype": 10000000,
+      "claimedHype": 2600000,
+      "estimatedSellHype": 1050000,
+      "avgPriceUsd": 27.8
+    }
+  ]
+}

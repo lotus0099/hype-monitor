@@ -1,0 +1,3129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HYPE Monitor — Hyperliquid 代币供需与资金面终端</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg-canvas: #070b0f;
+      --bg-panel: #0e141b;
+      --bg-panel-elev: #141c26;
+      --bg-chip: #182330;
+      --border-subtle: rgba(148, 163, 184, 0.14);
+      --border-strong: rgba(80, 227, 194, 0.32);
+      --text-primary: #eef4f8;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-mint: #50e3c2;
+      --accent-cyan: #38bdf8;
+      --accent-indigo: #818cf8;
+      --green: #10b981;
+      --green-bg: rgba(16, 185, 129, 0.13);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --red: #f43f5e;
+      --red-bg: rgba(244, 63, 94, 0.14);
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 6px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
+      --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background:
+        radial-gradient(1200px 600px at 12% -10%, rgba(80, 227, 194, 0.08), transparent 60%),
+        radial-gradient(900px 500px at 88% -15%, rgba(56, 189, 248, 0.06), transparent 55%),
+        var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      min-height: 100vh;
+      padding: 18px 20px 44px;
+    }
+
+    .container {
+      max-width: 1440px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(80, 227, 194, 0.22), rgba(56, 189, 248, 0.16));
+      border: 1px solid var(--border-strong);
+      display: grid;
+      place-items: center;
+      color: var(--accent-mint);
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand h1 {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 2px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-panel-elev);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 7px 11px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.16s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn:hover {
+      border-color: var(--border-strong);
+      background: #1b2735;
+    }
+
+    .btn.active,
+    .btn-primary {
+      border-color: var(--border-strong);
+      background: rgba(80, 227, 194, 0.14);
+      color: var(--accent-mint);
+    }
+
+    .btn-select {
+      background: var(--bg-panel-elev);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    #jsonFileInput { display: none; }
+
+    /* Module 7: Compact Market & Derivatives Ticker Strip */
+    .market-strip {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+    }
+
+    .ticker-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 4px 8px;
+      border-right: 1px solid var(--border-subtle);
+    }
+
+    .ticker-item:last-child { border-right: none; }
+
+    .ticker-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .ticker-val {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    /* Missing Sources Notice */
+    .missing-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--amber-bg);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: var(--radius-md);
+      color: #fde68a;
+      font-size: 12.5px;
+    }
+
+    .missing-banner.visible { display: flex; }
+
+    /* Module 1: KPI Overview */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      position: relative;
+      min-width: 0;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 650;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-subtitle {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .kpi-primary {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+
+    .kpi-secondary {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    .kpi-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      padding-top: 8px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--bg-chip);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .pill.pos { background: var(--green-bg); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.3); }
+    .pill.warn { background: var(--amber-bg); color: #fcd34d; border-color: rgba(245, 158, 11, 0.35); }
+    .pill.neg { background: var(--red-bg); color: #fda4af; border-color: rgba(244, 63, 94, 0.35); }
+
+    .scenario-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .scenario-note {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* Card 1: Three-Segment Horizontal Threshold Ruler */
+    .gauge-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .gauge-stage {
+      position: relative;
+      padding: 12px 0 6px;
+    }
+
+    .gauge-track {
+      height: 10px;
+      width: 100%;
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+      background: #1a2430;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .gauge-seg.red { background: rgba(244, 63, 94, 0.72); }
+    .gauge-seg.yellow { background: rgba(245, 158, 11, 0.72); }
+    .gauge-seg.green { background: rgba(16, 185, 129, 0.72); }
+
+    .gauge-ptr-7d {
+      position: absolute;
+      top: 4px;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .gauge-ptr-7d .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #eef4f8;
+      border: 2.5px solid var(--accent-mint);
+      box-shadow: 0 0 8px rgba(80, 227, 194, 0.85);
+    }
+
+    .gauge-ptr-7d .stem {
+      width: 2px;
+      height: 11px;
+      background: var(--accent-mint);
+      margin-top: -1px;
+    }
+
+    .gauge-ptr-30d {
+      position: absolute;
+      top: 7px;
+      height: 20px;
+      transform: translateX(-50%);
+      border-left: 2px dashed var(--accent-cyan);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .gauge-ticks {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .gauge-legend {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* Card 2: Compact 6-Row Aligned Ledger */
+    .ledger-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .ledger-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+      padding: 2px 0;
+    }
+
+    .ledger-row .lbl {
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: baseline;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .ledger-row .tag-mini {
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+
+    .ledger-row .val {
+      font-weight: 600;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .ledger-row.subtotal {
+      border-top: 1px dashed var(--border-subtle);
+      border-bottom: 1px dashed var(--border-subtle);
+      padding: 5px 0;
+      margin: 2px 0;
+    }
+
+    .ledger-row.subtotal .lbl { color: var(--text-primary); font-weight: 600; }
+
+    .ledger-row.total {
+      border-top: 1px solid var(--border-strong);
+      padding-top: 6px;
+      margin-top: 2px;
+      font-size: 13.5px;
+    }
+
+    .ledger-row.total .lbl { color: var(--text-primary); font-weight: 700; }
+    .ledger-row.total .val { font-size: 15px; font-weight: 750; }
+
+    /* Card 3: Compact Integrated 7D Overhang Block */
+    .overhang-mini {
+      background: var(--bg-panel-elev);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .overhang-mini-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .overhang-mini-val {
+      font-size: 13px;
+      font-weight: 650;
+      color: var(--text-primary);
+    }
+
+    .overhang-mini-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .seg-btn.xs {
+      font-size: 10.5px;
+      padding: 2.5px 7px;
+    }
+
+    /* Module 4: Whale Batch & Entity Badges */
+    .badge-batch {
+      display: inline-flex;
+      align-items: center;
+      margin-left: 5px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      background: rgba(245, 158, 11, 0.16);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      vertical-align: middle;
+    }
+
+    .whale-batch-sub {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .badge-entity {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 10.5px;
+      font-weight: 650;
+      line-height: 1.25;
+      white-space: normal;
+      max-width: 158px;
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.38);
+    }
+
+    .badge-anon {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      color: var(--text-muted);
+      background: rgba(148, 163, 184, 0.08);
+      border: 1px solid var(--border-subtle);
+    }
+
+    #unstakeTableArea th,
+    #unstakeTableArea td {
+      padding: 7px 7px;
+      font-size: 11.5px;
+    }
+
+    /* Risk Status Light */
+    .alert-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .status-light {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .status-light.NORMAL { background: var(--green-bg); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }
+    .status-light.NORMAL .status-dot { background: var(--green); box-shadow: 0 0 10px var(--green); }
+
+    .status-light.WATCH { background: var(--amber-bg); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); }
+    .status-light.WATCH .status-dot { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+
+    .status-light.CRITICAL { background: var(--red-bg); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.45); }
+    .status-light.CRITICAL .status-dot { background: var(--red); box-shadow: 0 0 12px var(--red); }
+
+    .factor-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .factor-chip {
+      background: var(--bg-panel-elev);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 6px 8px;
+      font-size: 11px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .factor-chip.critical,
+    .factor-chip.triggered { border-color: rgba(244, 63, 94, 0.45); background: rgba(244, 63, 94, 0.08); }
+    .factor-chip.watch,
+    .factor-chip.elevated { border-color: rgba(245, 158, 11, 0.4); background: rgba(245, 158, 11, 0.08); }
+    .factor-chip.excluded { opacity: 0.65; border-style: dashed; }
+
+    /* Main 2-column chart grid */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .chart-box {
+      position: relative;
+      height: 270px;
+      width: 100%;
+    }
+
+    .chart-box.compact { height: 220px; }
+
+    /* Segmented toggle */
+    .seg-toggle {
+      display: inline-flex;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .seg-btn.active {
+      background: rgba(80, 227, 194, 0.18);
+      color: var(--accent-mint);
+    }
+
+    /* Degraded / Pending Placeholder */
+    .pending-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      min-height: 210px;
+      border: 1px dashed rgba(245, 158, 11, 0.35);
+      border-radius: var(--radius-md);
+      background: rgba(245, 158, 11, 0.04);
+      padding: 20px;
+      gap: 6px;
+    }
+
+    .pending-badge {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: #fcd34d;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--amber-bg);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+
+    .pending-desc {
+      font-size: 12px;
+      color: var(--text-secondary);
+      max-width: 340px;
+    }
+
+    .pending-inline {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #fcd34d;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    th, td {
+      padding: 8px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-subtle);
+      white-space: nowrap;
+    }
+
+    th {
+      background: var(--bg-panel-elev);
+      color: var(--text-secondary);
+      font-weight: 600;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    tr:last-child td { border-bottom: none; }
+    td.num, th.num { text-align: right; }
+
+    /* Supply summary strip in Module 5 */
+    .supply-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 10px 12px;
+      background: var(--bg-panel-elev);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .supply-metric {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .supply-metric span:first-child {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .supply-metric span:last-child {
+      font-size: 14px;
+      font-weight: 650;
+    }
+
+    .text-pos { color: #34d399; }
+    .text-neg { color: #fb7185; }
+    .text-warn { color: #fbbf24; }
+    .text-muted { color: var(--text-muted); }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: #16222f;
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      font-size: 12.5px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: all 0.2s ease;
+      z-index: 999;
+    }
+
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 1120px) {
+      .kpi-grid { grid-template-columns: 1fr; }
+      .grid-2 { grid-template-columns: 1fr; }
+      .market-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .ticker-item { border-right: none; border-bottom: 1px solid var(--border-subtle); }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Top Header & Data Injection Controls -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo mono">H</div>
+        <div>
+          <h1>HYPE 代币供需与资金面监控终端</h1>
+          <div class="brand-sub">
+            <span id="metaSource">Data Pending / Unavailable</span>
+            <span>·</span>
+            <span>快照时间: <span id="metaAsOf" class="mono">Data Pending / Unavailable</span></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <select id="evalSelector" class="btn-select" title="切换生产实盘数据或回归测试样本">
+          <option value="live" selected>生产实盘数据 (Live)</option>
+          <option value="mock">内置 MOCK_DATA（演示）</option>
+          <option value="evals/control.json">样本: control.json（基准正常）</option>
+          <option value="evals/edge_extreme.json">样本: edge_extreme.json（极端共振）</option>
+          <option value="evals/boundary_missing.json">样本: boundary_missing.json（缺失边界）</option>
+        </select>
+        <button id="btnImportJson" class="btn" type="button">导入本地 JSON</button>
+        <input id="jsonFileInput" type="file" accept=".json,application/json" />
+        <button id="btnFetchLive" class="btn btn-primary" type="button">刷新生产实盘数据</button>
+      </div>
+    </header>
+
+    <!-- Module 7: Compact Market & Derivatives Strip -->
+    <section class="market-strip" aria-label="盘口与衍生品辅助条">
+      <div class="ticker-item">
+        <span class="ticker-label">HYPE 现价</span>
+        <div class="ticker-val mono" id="mktPrice">—</div>
+      </div>
+      <div class="ticker-item">
+        <span class="ticker-label">24H 涨跌幅</span>
+        <div class="ticker-val mono" id="mktChange">—</div>
+      </div>
+      <div class="ticker-item">
+        <span class="ticker-label">合约持仓量 (OI)</span>
+        <div class="ticker-val mono" id="mktOi">—</div>
+      </div>
+      <div class="ticker-item">
+        <span class="ticker-label">8H 资金费率 (Funding)</span>
+        <div class="ticker-val mono" id="mktFunding">—</div>
+      </div>
+      <div class="ticker-item">
+        <span class="ticker-label">24H 成交额</span>
+        <div class="ticker-val mono" id="mktVolume">—</div>
+      </div>
+    </section>
+
+    <!-- Missing Data Notice Banner -->
+    <div id="missingBanner" class="missing-banner" role="status">
+      <div>
+        <strong>数据降级提示：</strong>
+        <span id="missingBannerText"></span>
+      </div>
+      <span class="mono" id="missingConfidenceBadge"></span>
+    </div>
+
+    <!-- Module 1: KPI Top 3 Cards (Dual-Threshold Gauge / 30D Net Ledger / Risk & Forward Radar) -->
+    <section class="kpi-grid" aria-label="KPI 净供需总览">
+      <!-- KPI 1: Buyback vs Dual Inflation Thresholds (Direct Coin Readout) -->
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">回购 vs 通胀双门槛（枚数直读）</div>
+            <div class="card-subtitle" id="kpiGaugeSub">30D 日均回购：—</div>
+          </div>
+          <span class="pill" id="kpiZoneBadge">—</span>
+        </div>
+
+        <div class="scenario-bar">
+          <div class="seg-toggle" role="group" aria-label="团队提取口径切换">
+            <button class="seg-btn xs mode-btn active" data-mode="claimed" type="button">链上实测 Claim</button>
+            <button class="seg-btn xs mode-btn" data-mode="normative" type="button">常态估算 1.00万/日</button>
+          </div>
+          <span class="scenario-note mono" id="kpiPosModeNote">—</span>
+        </div>
+
+        <div>
+          <div class="kpi-primary mono" id="kpiBuyback7dDaily">—</div>
+          <div class="gauge-wrap" id="kpiGaugeWrap"></div>
+        </div>
+
+        <div class="kpi-meta mono" id="kpiEtfDailyNote"></div>
+      </article>
+
+      <!-- KPI 2: 30D True Supply-Demand Net Ledger -->
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">30D 真实供需净账本</div>
+            <div class="card-subtitle" id="kpiLedgerSub">含 PoS 质押增发与团队提取/解锁的真实净通缩核算</div>
+          </div>
+          <span class="pill" id="kpiNetBadge">—</span>
+        </div>
+
+        <div class="ledger-list mono" id="kpiLedgerRows"></div>
+
+        <div class="kpi-meta mono" id="kpiLedgerFooter"></div>
+      </article>
+
+      <!-- KPI 3: Supply-Demand Risk & Forward Radar (Integrated 7D Overhang + 4-Factor Alert) -->
+      <article class="card">
+        <div class="alert-header-row">
+          <div>
+            <div class="card-title">供需风险与前瞻雷达</div>
+            <div class="card-subtitle" id="alertSummaryText">—</div>
+          </div>
+          <div class="status-light NORMAL" id="alertLight">
+            <span class="status-dot"></span>
+            <span id="alertLevelLabel">—</span>
+          </div>
+        </div>
+
+        <div class="overhang-mini">
+          <div class="overhang-mini-top">
+            <span style="font-size:11.5px; font-weight:600; color:var(--text-secondary);">7D 前瞻悬顶队列</span>
+            <div class="seg-toggle" role="group" aria-label="假设卖出系数">
+              <button class="seg-btn xs scenario-btn" data-factor="0.3" type="button">30% 谨慎</button>
+              <button class="seg-btn xs scenario-btn active" data-factor="0.5" type="button">50% 中性</button>
+              <button class="seg-btn xs scenario-btn" data-factor="1" type="button">100% 极端</button>
+            </div>
+          </div>
+          <div class="overhang-mini-val mono" id="kpiOverhangMain">—</div>
+          <div class="overhang-mini-sub mono" id="kpiOverhangSub">—</div>
+        </div>
+
+        <div class="factor-list" id="alertFactorList"></div>
+        <div class="kpi-meta" id="alertScoreMeta"></div>
+      </article>
+    </section>
+
+    <!-- Row 2: Module 2 (Buybacks) & Module 3 (ETF Flows) -->
+    <section class="grid-2">
+      <!-- Module 2: 30D HYPE Buybacks -->
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">30 日 HYPE 协议回购监控</div>
+            <div class="card-subtitle" id="buybackSubSummary">每日回购柱状图 + 7 日移动平均线（跳过缺失日）</div>
+          </div>
+          <div class="seg-toggle" role="group" aria-label="回购维度切换">
+            <button id="btnUnitHype" class="seg-btn active" type="button">HYPE 币数</button>
+            <button id="btnUnitUsd" class="seg-btn" type="button">USD 金额</button>
+          </div>
+        </div>
+        <div id="buybackContent">
+          <div class="chart-box"><canvas id="buybackChart"></canvas></div>
+        </div>
+      </article>
+
+      <!-- Module 3: HYPE ETF Net Inflow/Outflow -->
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">HYPE ETF 净流入 / 流出</div>
+            <div class="card-subtitle" id="etfSubSummary">绿色净流入 · 红色净流出（30 日日级净流向）</div>
+          </div>
+          <span class="pill mono" id="etfCumBadge">—</span>
+        </div>
+        <div id="etfContent">
+          <div class="chart-box"><canvas id="etfChart"></canvas></div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Row 3: Module 4 (Whale Unstaking) & Module 5 (Unlocks & Actual Sell Pressure) -->
+    <section class="grid-2">
+      <!-- Module 4: Whale Unstaking Monitor -->
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">巨鲸解质押冷却到期监控（未来 7 日）</div>
+            <div class="card-subtitle" id="unstakeSubSummary">按冷却期到期日分布预判潜在释放压力</div>
+          </div>
+          <span class="pill mono" id="unstakeTotalBadge">—</span>
+        </div>
+        <div id="unstakeChartArea">
+          <div class="chart-box compact"><canvas id="unstakeChart"></canvas></div>
+        </div>
+        <div id="unstakeTableArea"></div>
+      </article>
+
+      <!-- Module 5: Unlocks & Actual Sell Pressure -->
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">月度解锁与实际抛压跟踪（近 6 个月）</div>
+            <div class="card-subtitle" id="unlockSubSummary">严格区分名义解锁、实际已领取（Claimed）与估算进入市场抛压</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+            <button id="btnToggleNominal" class="btn active" type="button" style="padding:4px 8px; font-size:11px;">隐藏名义解锁</button>
+            <span class="pill mono" id="unlockClaimRateBadge">—</span>
+          </div>
+        </div>
+        <div class="supply-strip" id="supplyStrip"></div>
+        <div id="unlockContent">
+          <div class="chart-box compact"><canvas id="unlockChart"></canvas></div>
+          <div id="unlockTableArea" style="margin-top: 10px;"></div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Row 4: Module 6 (Protocol Revenue & Implied Buyback Conversion) -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">协议手续费收入与隐含回购转化率（近 30 日）</div>
+          <div class="card-subtitle">协议收入是 Assistance Fund 回购强度的核心领先指标（转化率 = 有效回购 USD / 对应手续费收入 USD）</div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <span class="pill mono" id="revTotalBadge">—</span>
+          <span class="pill mono" id="revConvBadge">—</span>
+        </div>
+      </div>
+      <div id="revenueContent">
+        <div class="chart-box"><canvas id="revenueChart"></canvas></div>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    "use strict";
+
+    // =========================================================================
+    // 1. BUILT-IN MOCK_DATA (Strict DATA_PAYLOAD Contract: 30d daily + 6m unlock)
+    // =========================================================================
+    function buildBuiltInMockData() {
+      const start = new Date("2026-11-23T00:00:00Z");
+      const buybacks30d = [];
+      const etfFlows = [];
+      const protocolRevenue30d = [];
+
+      for (let i = 0; i < 30; i++) {
+        const dt = new Date(start.getTime() + i * 86400000);
+        const date = dt.toISOString().slice(0, 10);
+        const price = Number((26.80 + 0.06 * i + 0.35 * Math.sin(i * 0.7)).toFixed(2));
+        const hypeAmount = Math.trunc(96000 + 8500 * Math.sin(i * 0.5) + (i % 4) * 2100);
+        const usdValue = Number((hypeAmount * price).toFixed(2));
+        const conv = 0.945 + 0.015 * Math.cos(i * 0.6);
+        const feeRevenueUsd = Number((usdValue / conv).toFixed(2));
+        const isOutflowDay = i === 6 || i === 14 || i === 22;
+        const netFlowHype = isOutflowDay
+          ? -Math.trunc(18000 + (i % 3) * 4000)
+          : Math.trunc(52000 + 28000 * Math.sin(i * 0.85));
+        const netFlowUsd = Number((netFlowHype * price).toFixed(2));
+
+        buybacks30d.push({ date, hypeAmount, usdValue, avgPriceUsd: price });
+        etfFlows.push({ date, netFlowUsd, netFlowHype });
+        protocolRevenue30d.push({ date, feeRevenueUsd });
+      }
+
+      return {
+        meta: {
+          asOf: "2026-12-22T00:00:00Z",
+          source: "Built-in MOCK_DATA (Hyperliquid Public Node + DefiLlama Model)",
+          currency: "USD",
+          totalSupplyHype: 1000000000,
+          circulatingSupplyHype: 334250000
+        },
+        market: {
+          priceUsd: 28.45,
+          priceChange24hPct: 2.35,
+          openInterestUsd: 1480000000,
+          fundingRate8hPct: 0.0105,
+          volume24hUsd: 625000000
+        },
+        stakingEmission: {
+          dailyHype: null,
+          totalStakedHype: null,
+          aprPct: null,
+          sourceMode: "fallback"
+        },
+        buybacks30d,
+        etfFlows,
+        protocolRevenue30d,
+        unstaking: {
+          schedule7d: [
+            { date: "2026-12-23", hypeAmount: 115000, usdValue: 3271750, whaleCount: 2 },
+            { date: "2026-12-24", hypeAmount: 90000,  usdValue: 2560500, whaleCount: 1 },
+            { date: "2026-12-25", hypeAmount: 140000, usdValue: 3983000, whaleCount: 2 },
+            { date: "2026-12-26", hypeAmount: 85000,  usdValue: 2418250, whaleCount: 1 },
+            { date: "2026-12-27", hypeAmount: 110000, usdValue: 3129500, whaleCount: 1 },
+            { date: "2026-12-28", hypeAmount: 95000,  usdValue: 2702750, whaleCount: 1 },
+            { date: "2026-12-29", hypeAmount: 125000, usdValue: 3556250, whaleCount: 2 }
+          ],
+          whales: [
+            { address: "0x7a3b19c04e2d881fa9c20e5b41d0f8723a91f402", amountHype: 75000,  unlockTimestamp: "2026-12-23T09:30:00Z", label: "Early Validator A" },
+            { address: "0x19f4e28b7701c3a6d5e80912b4f7c2208e61ab90", amountHype: 90000,  unlockTimestamp: "2026-12-24T15:00:00Z", label: "Market Maker Vault" },
+            { address: "0x5c82d10a3f99b4e172c08a6d33e1f490b72c88d1", amountHype: 105000, unlockTimestamp: "2026-12-25T11:15:00Z", label: "Institutional Staker" },
+            { address: "0x8e40b7c2119a6f5d02e38b9c4410d7e8a2f391c7", amountHype: 85000,  unlockTimestamp: "2026-12-26T18:45:00Z", label: "Quant Fund B" },
+            { address: "0x3b17a9e0442c8d1f65b09a2e71c3d804f920e5a3", amountHype: 110000, unlockTimestamp: "2026-12-27T08:00:00Z", label: "Treasury Rebalance" },
+            { address: "0x9d25c6f1880a4b7e31c90d5f22a8e416c0b731e9", amountHype: 95000,  unlockTimestamp: "2026-12-28T20:30:00Z", label: "Early Contributor" }
+          ]
+        },
+        unlocksMonthly6m: [
+          { month: "2026-07", nominalUnlockHype: 9500000,  claimedHype: 2660000, estimatedSellHype: 980000,  avgPriceUsd: 24.80 },
+          { month: "2026-08", nominalUnlockHype: 9500000,  claimedHype: 2850000, estimatedSellHype: 1050000, avgPriceUsd: 25.40 },
+          { month: "2026-09", nominalUnlockHype: 10000000, claimedHype: 2900000, estimatedSellHype: 1100000, avgPriceUsd: 26.10 },
+          { month: "2026-10", nominalUnlockHype: 10000000, claimedHype: 2700000, estimatedSellHype: 990000,  avgPriceUsd: 26.90 },
+          { month: "2026-11", nominalUnlockHype: 10500000, claimedHype: 2835000, estimatedSellHype: 1020000, avgPriceUsd: 27.60 },
+          { month: "2026-12", nominalUnlockHype: 12000000, claimedHype: 2400000, estimatedSellHype: 950000,  avgPriceUsd: 28.45 }
+        ]
+      };
+    }
+
+    const MOCK_DATA = buildBuiltInMockData();
+
+    // Single Source of Truth (can be replaced via loadDataPayload / file import / live API)
+    let DATA_PAYLOAD = MOCK_DATA;
+
+    // =========================================================================
+    // 2. PURE COMPUTATION ENGINE: calcTokenomicsMetrics(rawData, options)
+    // =========================================================================
+    // 严格遵守计算剥离与口径解耦规范：
+    // - 不修改入参 rawData，不操作 DOM，不产生副作用；
+    // - 严禁混算：严格拆分为 realizedFlow30d（过去30天已发生硬流量）与 forwardOverhang7d（未来7天前瞻悬顶队列）；
+    // - USD 估值统一采用 Mark-to-Market 现价折算（HYPE * spotPriceUsd），历史实耗单独保留供参考；
+    // - 预警引擎 4 因子完全正交去重，严禁重复计分。
+    function calcTokenomicsMetrics(rawData, options = {}) {
+      const isFiniteNum = (v) => typeof v === "number" && Number.isFinite(v);
+      const safeArray = (arr) => (Array.isArray(arr) && arr.length > 0 ? arr : null);
+
+      const data = rawData && typeof rawData === "object" ? rawData : {};
+      const meta = data.meta && typeof data.meta === "object" ? data.meta : {};
+      const market = data.market && typeof data.market === "object" ? data.market : null;
+
+      const rawFactor = options && isFiniteNum(options.sellThroughFactor) ? options.sellThroughFactor : 0.5;
+      const sellThroughFactor = rawFactor > 0 && rawFactor <= 1 ? rawFactor : 0.5;
+      const teamExtractionMode =
+        options && options.teamExtractionMode === "normative" ? "normative" : "claimed";
+
+      const POS_FALLBACK_DAILY_HYPE = 27600;
+      const TEAM_NORMATIVE_DAILY_HYPE = 10000;
+
+      const missingSources = [];
+      const kpiMissingSources = [];
+      const realizedMissingSources = [];
+
+      const spotPriceUsd = market && isFiniteNum(market.priceUsd) ? market.priceUsd : null;
+      const refTimestampMs =
+        typeof meta.asOf === "string" && Number.isFinite(Date.parse(meta.asOf))
+          ? Date.parse(meta.asOf)
+          : Date.now();
+
+      // Helper: 7-day moving average that skips null/non-finite entries (NEVER treats null as 0)
+      function calcRolling7dMA(values) {
+        return values.map((_, idx) => {
+          const startIdx = Math.max(0, idx - 6);
+          let sum = 0;
+          let count = 0;
+          for (let j = startIdx; j <= idx; j++) {
+            if (isFiniteNum(values[j])) {
+              sum += values[j];
+              count += 1;
+            }
+          }
+          return count > 0 ? sum / count : null;
+        });
+      }
+
+      // -----------------------------------------------------------------------
+      // A. 30D Buybacks
+      // -----------------------------------------------------------------------
+      const rawBuybacks = safeArray(data.buybacks30d);
+      let buybacks = {
+        available: false,
+        dates: [],
+        hypeSeries: [],
+        usdSeries: [],
+        ma7Hype: [],
+        ma7Usd: [],
+        totalHype: null,
+        totalUsd: null,
+        validDays: 0,
+        missingDays: 0,
+        avgDailyHype: null,
+        avgDailyUsd: null,
+        recent7dAvgDailyHype: null,
+        historicalAvgPriceUsd: null
+      };
+
+      if (rawBuybacks) {
+        const dates = rawBuybacks.map((d) => (d && d.date ? String(d.date) : ""));
+        const hypeSeries = rawBuybacks.map((d) => (d && isFiniteNum(d.hypeAmount) ? d.hypeAmount : null));
+        const usdSeries = rawBuybacks.map((d) => (d && isFiniteNum(d.usdValue) ? d.usdValue : null));
+
+        const validHype = hypeSeries.filter(isFiniteNum);
+        const validUsd = usdSeries.filter(isFiniteNum);
+
+        if (validHype.length > 0 || validUsd.length > 0) {
+          const totalHype = validHype.length > 0 ? validHype.reduce((a, b) => a + b, 0) : null;
+          const totalUsd = validUsd.length > 0 ? validUsd.reduce((a, b) => a + b, 0) : null;
+          const trailing7Hype = hypeSeries.slice(-7).filter(isFiniteNum);
+          const recent7dAvgDailyHype =
+            trailing7Hype.length > 0
+              ? trailing7Hype.reduce((a, b) => a + b, 0) / trailing7Hype.length
+              : null;
+          const historicalAvgPriceUsd =
+            totalHype !== null && totalHype > 0 && totalUsd !== null ? totalUsd / totalHype : null;
+
+          buybacks = {
+            available: true,
+            dates,
+            hypeSeries,
+            usdSeries,
+            ma7Hype: calcRolling7dMA(hypeSeries),
+            ma7Usd: calcRolling7dMA(usdSeries),
+            totalHype,
+            totalUsd,
+            validDays: validHype.length,
+            missingDays: rawBuybacks.length - validHype.length,
+            avgDailyHype: validHype.length > 0 ? totalHype / validHype.length : null,
+            avgDailyUsd: validUsd.length > 0 ? totalUsd / validUsd.length : null,
+            recent7dAvgDailyHype,
+            historicalAvgPriceUsd
+          };
+        }
+      }
+      if (!buybacks.available) {
+        missingSources.push("30日回购");
+        kpiMissingSources.push("30日回购");
+        realizedMissingSources.push("30日回购");
+      }
+
+      // -----------------------------------------------------------------------
+      // B. 30D ETF Net Flows
+      // -----------------------------------------------------------------------
+      const rawEtf = safeArray(data.etfFlows);
+      let etf = {
+        available: false,
+        dates: [],
+        netFlowUsdSeries: [],
+        netFlowHypeSeries: [],
+        totalUsd: null,
+        totalHype: null,
+        latestUsd: null,
+        latestHype: null,
+        validDays: 0,
+        trailingOutflowStreak: 0,
+        trailingInflowStreak: 0
+      };
+
+      if (rawEtf) {
+        const dates = rawEtf.map((d) => (d && d.date ? String(d.date) : ""));
+        const netFlowUsdSeries = rawEtf.map((d) => (d && isFiniteNum(d.netFlowUsd) ? d.netFlowUsd : null));
+        const netFlowHypeSeries = rawEtf.map((d) => (d && isFiniteNum(d.netFlowHype) ? d.netFlowHype : null));
+
+        const validUsd = netFlowUsdSeries.filter(isFiniteNum);
+        const validHype = netFlowHypeSeries.filter(isFiniteNum);
+
+        if (validUsd.length > 0 || validHype.length > 0) {
+          // Compute trailing consecutive net outflow & inflow trading days (skipping null holiday entries)
+          let outflowStreak = 0;
+          for (let i = rawEtf.length - 1; i >= 0; i--) {
+            const v = isFiniteNum(netFlowUsdSeries[i])
+              ? netFlowUsdSeries[i]
+              : netFlowHypeSeries[i];
+            if (v === null) continue; // Market holiday / missing day does not break or inflate streak
+            if (v < 0) {
+              outflowStreak += 1;
+            } else {
+              break;
+            }
+          }
+
+          let inflowStreak = 0;
+          for (let i = rawEtf.length - 1; i >= 0; i--) {
+            const v = isFiniteNum(netFlowUsdSeries[i])
+              ? netFlowUsdSeries[i]
+              : netFlowHypeSeries[i];
+            if (v === null) continue;
+            if (v > 0) {
+              inflowStreak += 1;
+            } else {
+              break;
+            }
+          }
+
+          let latestUsd = null;
+          let latestHype = null;
+          for (let i = rawEtf.length - 1; i >= 0; i--) {
+            if (latestUsd === null && isFiniteNum(netFlowUsdSeries[i])) latestUsd = netFlowUsdSeries[i];
+            if (latestHype === null && isFiniteNum(netFlowHypeSeries[i])) latestHype = netFlowHypeSeries[i];
+            if (latestUsd !== null && latestHype !== null) break;
+          }
+
+          etf = {
+            available: true,
+            dates,
+            netFlowUsdSeries,
+            netFlowHypeSeries,
+            totalUsd: validUsd.length > 0 ? validUsd.reduce((a, b) => a + b, 0) : null,
+            totalHype: validHype.length > 0 ? validHype.reduce((a, b) => a + b, 0) : null,
+            latestUsd,
+            latestHype,
+            validDays: Math.max(validUsd.length, validHype.length),
+            trailingOutflowStreak: outflowStreak,
+            trailingInflowStreak: inflowStreak
+          };
+        }
+      }
+      if (!etf.available) {
+        missingSources.push("ETF 净流向");
+        kpiMissingSources.push("ETF 净流向");
+        realizedMissingSources.push("ETF 净流向");
+      }
+
+      // -----------------------------------------------------------------------
+      // C. 30D Protocol Fee Revenue & Implied Buyback Conversion Rate
+      // -----------------------------------------------------------------------
+      const rawRev = safeArray(data.protocolRevenue30d);
+      let revenue = {
+        available: false,
+        dates: [],
+        feeUsdSeries: [],
+        conversionPctSeries: [],
+        totalFeeUsd: null,
+        impliedConversionPct: null
+      };
+
+      if (rawRev) {
+        const dates = rawRev.map((d) => (d && d.date ? String(d.date) : ""));
+        const feeUsdSeries = rawRev.map((d) => (d && isFiniteNum(d.feeRevenueUsd) ? d.feeRevenueUsd : null));
+        const validFees = feeUsdSeries.filter(isFiniteNum);
+
+        if (validFees.length > 0) {
+          const buybackByDate = new Map();
+          if (rawBuybacks) {
+            for (const row of rawBuybacks) {
+              if (row && row.date && isFiniteNum(row.usdValue)) {
+                buybackByDate.set(String(row.date), row.usdValue);
+              }
+            }
+          }
+
+          let pairedBuybackUsd = 0;
+          let pairedFeeUsd = 0;
+          const conversionPctSeries = rawRev.map((row) => {
+            if (!row || !isFiniteNum(row.feeRevenueUsd) || row.feeRevenueUsd <= 0) return null;
+            const bbUsd = buybackByDate.get(String(row.date));
+            if (!isFiniteNum(bbUsd)) return null;
+            pairedBuybackUsd += bbUsd;
+            pairedFeeUsd += row.feeRevenueUsd;
+            return (bbUsd / row.feeRevenueUsd) * 100;
+          });
+
+          revenue = {
+            available: true,
+            dates,
+            feeUsdSeries,
+            conversionPctSeries,
+            totalFeeUsd: validFees.reduce((a, b) => a + b, 0),
+            impliedConversionPct: pairedFeeUsd > 0 ? (pairedBuybackUsd / pairedFeeUsd) * 100 : null
+          };
+        }
+      }
+      if (!revenue.available) {
+        missingSources.push("协议手续费收入");
+      }
+
+      // -----------------------------------------------------------------------
+      // D. Future 7D Whale Unstaking Monitor
+      // -----------------------------------------------------------------------
+      const rawUnstake = data.unstaking && typeof data.unstaking === "object" ? data.unstaking : null;
+      const rawSchedule = rawUnstake ? safeArray(rawUnstake.schedule7d) : null;
+      const rawWhales = rawUnstake ? safeArray(rawUnstake.whales) : null;
+
+      let unstaking = {
+        scheduleAvailable: false,
+        whalesAvailable: false,
+        dates: [],
+        hypeSeries: [],
+        usdSeries: [],
+        whaleCounts: [],
+        total7dHype: null,
+        total7dUsd: null,
+        first3dHype: null,
+        frontLoadPct: null,
+        peakDay: null,
+        top2AddressSharePct: null,
+        whales: []
+      };
+
+      if (rawSchedule) {
+        const dates = rawSchedule.map((d) => (d && d.date ? String(d.date) : ""));
+        const hypeSeries = rawSchedule.map((d) => (d && isFiniteNum(d.hypeAmount) ? d.hypeAmount : null));
+        const usdSeries = rawSchedule.map((d) => {
+          if (d && isFiniteNum(d.usdValue)) return d.usdValue;
+          if (d && isFiniteNum(d.hypeAmount) && isFiniteNum(spotPriceUsd)) return d.hypeAmount * spotPriceUsd;
+          return null;
+        });
+        const whaleCounts = rawSchedule.map((d) => (d && isFiniteNum(d.whaleCount) ? d.whaleCount : null));
+        const validHype = hypeSeries.filter(isFiniteNum);
+        const validUsd = usdSeries.filter(isFiniteNum);
+
+        if (validHype.length > 0) {
+          const total7dHype = validHype.reduce((a, b) => a + b, 0);
+          const total7dUsd = validUsd.length > 0 ? validUsd.reduce((a, b) => a + b, 0) : null;
+          const validFirst3d = hypeSeries.slice(0, 3).filter(isFiniteNum);
+          const first3dHype = validFirst3d.length > 0 ? validFirst3d.reduce((a, b) => a + b, 0) : null;
+          let peakIdx = -1;
+          let peakVal = -Infinity;
+          for (let i = 0; i < hypeSeries.length; i++) {
+            if (isFiniteNum(hypeSeries[i]) && hypeSeries[i] > peakVal) {
+              peakVal = hypeSeries[i];
+              peakIdx = i;
+            }
+          }
+          unstaking.scheduleAvailable = true;
+          unstaking.dates = dates;
+          unstaking.hypeSeries = hypeSeries;
+          unstaking.usdSeries = usdSeries;
+          unstaking.whaleCounts = whaleCounts;
+          unstaking.total7dHype = total7dHype;
+          unstaking.total7dUsd = total7dUsd;
+          unstaking.first3dHype = first3dHype;
+          unstaking.frontLoadPct = first3dHype !== null && total7dHype > 0 ? (first3dHype / total7dHype) * 100 : null;
+          unstaking.peakDay =
+            peakIdx >= 0
+              ? { date: dates[peakIdx], hypeAmount: hypeSeries[peakIdx], usdValue: usdSeries[peakIdx] }
+              : null;
+        }
+      }
+
+      if (rawWhales) {
+        // Verified institutional multi-wallet custody labels (prevents mistaking institutional clusters for retail)
+        const CUSTOM_ENTITY_LABELS = {
+          "0x1ddf630620b6f46f608f4723b569c42225bd0977": "Hyperliquid Strategies (PURR)",
+          "0x6788a77eab0023851b1b7b4ad6b1cc0a79afbcf1": "Hyperliquid Strategies (PURR)",
+          "0x3e71175af4d2a685411d4bb3c9550b525b2fb9eb": "Hyperliquid Strategies (PURR)",
+          "0x80d70db097193ad5a60d434329e72251c19609b9": "Hyperliquid Strategies (PURR)",
+          "0xdc94648b243ba2b3e627d7984018b72d96ffb55f": "Hyperliquid Strategies (PURR)"
+        };
+
+        const addrAgg = new Map();
+        const entityAgg = new Map();
+        const rawParsed = rawWhales
+          .filter((w) => w && typeof w === "object")
+          .map((w) => {
+            const ts = typeof w.unlockTimestamp === "string" ? Date.parse(w.unlockTimestamp) : NaN;
+            const remainingMs = Number.isFinite(ts) ? ts - refTimestampMs : null;
+            const amountHype = isFiniteNum(w.amountHype) ? w.amountHype : null;
+            const address = typeof w.address === "string" ? w.address : "Unknown";
+            const addrKey = address.toLowerCase();
+            const rawLabel = typeof w.label === "string" && w.label.trim() ? w.label.trim() : "On-Chain Staker";
+            const label = CUSTOM_ENTITY_LABELS[addrKey] || rawLabel;
+            const isKnownEntity = !/^(on-chain staker|whale|unknown|anonymous)$/i.test(label);
+            const entityKey = isKnownEntity ? `entity:${label}` : `addr:${addrKey}`;
+
+            if (!addrAgg.has(addrKey)) {
+              addrAgg.set(addrKey, { count: 0, totalHype: 0, hasAmount: false });
+            }
+            const agg = addrAgg.get(addrKey);
+            agg.count += 1;
+            if (amountHype !== null) {
+              agg.totalHype += amountHype;
+              agg.hasAmount = true;
+            }
+
+            if (!entityAgg.has(entityKey)) {
+              entityAgg.set(entityKey, { count: 0, uniqueAddrs: new Set(), totalHype: 0, hasAmount: false, isKnownEntity });
+            }
+            const eAgg = entityAgg.get(entityKey);
+            eAgg.count += 1;
+            eAgg.uniqueAddrs.add(addrKey);
+            if (amountHype !== null) {
+              eAgg.totalHype += amountHype;
+              eAgg.hasAmount = true;
+            }
+
+            return {
+              address,
+              addrKey,
+              entityKey,
+              shortAddress:
+                address.length > 12 ? `${address.slice(0, 6)}...${address.slice(-4)}` : address,
+              label,
+              isKnownEntity,
+              amountHype,
+              usdValue: amountHype !== null && spotPriceUsd !== null ? amountHype * spotPriceUsd : null,
+              unlockTimestamp: typeof w.unlockTimestamp === "string" ? w.unlockTimestamp : null,
+              remainingMs
+            };
+          });
+
+        const denom7d = unstaking.total7dHype !== null && unstaking.total7dHype > 0 ? unstaking.total7dHype : null;
+        const parsedWhales = rawParsed
+          .map((w) => {
+            const agg = addrAgg.get(w.addrKey);
+            const eAgg = entityAgg.get(w.entityKey);
+            const addrTotalHype = agg && agg.hasAmount ? agg.totalHype : null;
+            const entityTotalHype = eAgg && eAgg.hasAmount ? eAgg.totalHype : null;
+            return {
+              ...w,
+              batchCount: agg ? agg.count : 1,
+              addrTotalHype,
+              addrSharePct: addrTotalHype !== null && denom7d !== null ? (addrTotalHype / denom7d) * 100 : null,
+              entityClusterSize: eAgg && eAgg.isKnownEntity ? eAgg.uniqueAddrs.size : 1,
+              entityTotalHype,
+              entitySharePct: entityTotalHype !== null && denom7d !== null ? (entityTotalHype / denom7d) * 100 : null
+            };
+          })
+          .sort((a, b) => {
+            const ta = a.remainingMs === null ? Infinity : a.remainingMs;
+            const tb = b.remainingMs === null ? Infinity : b.remainingMs;
+            return ta - tb;
+          });
+
+        if (parsedWhales.length > 0) {
+          unstaking.whalesAvailable = true;
+          unstaking.whales = parsedWhales;
+          if (denom7d !== null) {
+            const topTotals = Array.from(entityAgg.values())
+              .filter((a) => a.hasAmount)
+              .map((a) => a.totalHype)
+              .sort((a, b) => b - a);
+            const top2Sum = (topTotals[0] || 0) + (topTotals[1] || 0);
+            unstaking.top2AddressSharePct = Math.min(100, (top2Sum / denom7d) * 100);
+          }
+        }
+      }
+
+      if (!unstaking.scheduleAvailable) {
+        missingSources.push("巨鲸解质押");
+        kpiMissingSources.push("巨鲸解质押");
+      }
+
+      // -----------------------------------------------------------------------
+      // E. Monthly Unlocks & Actual Sell Pressure (6 Months)
+      // -----------------------------------------------------------------------
+      const rawUnlocks = safeArray(data.unlocksMonthly6m);
+      let unlocks = {
+        available: false,
+        rows: [],
+        latestMonth: null,
+        latestNominalHype: null,
+        latestClaimedHype: null,
+        latestEstimatedSellHype: null,
+        latestEstimatedSellUsd: null,
+        latestClaimRatePct: null,
+        hasIndependentSellData: false,
+        circulatingSupplyHype: isFiniteNum(meta.circulatingSupplyHype) ? meta.circulatingSupplyHype : null,
+        totalSupplyHype: isFiniteNum(meta.totalSupplyHype) ? meta.totalSupplyHype : null,
+        circulatingRatioPct:
+          isFiniteNum(meta.circulatingSupplyHype) &&
+          isFiniteNum(meta.totalSupplyHype) &&
+          meta.totalSupplyHype > 0
+            ? (meta.circulatingSupplyHype / meta.totalSupplyHype) * 100
+            : null
+      };
+
+      if (rawUnlocks) {
+        const rows = rawUnlocks.map((u) => {
+          const nominal = u && isFiniteNum(u.nominalUnlockHype) ? u.nominalUnlockHype : null;
+          const claimed = u && isFiniteNum(u.claimedHype) ? u.claimedHype : null;
+          const estSell = u && isFiniteNum(u.estimatedSellHype) ? u.estimatedSellHype : null;
+          const avgPrice = u && isFiniteNum(u.avgPriceUsd) ? u.avgPriceUsd : spotPriceUsd;
+
+          // Division-by-zero & null protection: nominal <= 0 or missing => null (NEVER NaN/Infinity)
+          const claimedRatePct =
+            nominal !== null && nominal > 0 && claimed !== null ? (claimed / nominal) * 100 : null;
+          const sellToNominalPct =
+            nominal !== null && nominal > 0 && estSell !== null ? (estSell / nominal) * 100 : null;
+
+          return {
+            month: u && u.month ? String(u.month) : "",
+            nominalUnlockHype: nominal,
+            claimedHype: claimed,
+            estimatedSellHype: estSell,
+            avgPriceUsd: avgPrice,
+            estimatedSellUsd: estSell !== null && isFiniteNum(avgPrice) ? estSell * avgPrice : null,
+            claimedRatePct,
+            sellToNominalPct
+          };
+        });
+
+        const hasAnyValid = rows.some(
+          (r) => r.nominalUnlockHype !== null || r.claimedHype !== null || r.estimatedSellHype !== null
+        );
+        if (hasAnyValid) {
+          let latestSellRow = null;
+          let latestClaimRow = null;
+          let latestClaimedAmountRow = null;
+          let latestNominalRow = null;
+          for (let i = rows.length - 1; i >= 0; i--) {
+            if (!latestSellRow && rows[i].estimatedSellHype !== null) latestSellRow = rows[i];
+            if (!latestClaimRow && rows[i].claimedRatePct !== null) latestClaimRow = rows[i];
+            if (!latestClaimedAmountRow && rows[i].claimedHype !== null) latestClaimedAmountRow = rows[i];
+            if (!latestNominalRow && rows[i].nominalUnlockHype !== null && rows[i].nominalUnlockHype > 0) {
+              latestNominalRow = rows[i];
+            }
+          }
+          const hasIndependentSellData = rows.some(
+            (r) =>
+              r.estimatedSellHype !== null &&
+              (r.claimedHype === null || Math.abs(r.estimatedSellHype - r.claimedHype) > 1e-6)
+          );
+          unlocks.available = true;
+          unlocks.rows = rows;
+          unlocks.latestMonth = latestClaimedAmountRow
+            ? latestClaimedAmountRow.month
+            : latestSellRow
+              ? latestSellRow.month
+              : rows[rows.length - 1].month;
+          unlocks.latestNominalHype = latestNominalRow ? latestNominalRow.nominalUnlockHype : null;
+          unlocks.latestClaimedHype = latestClaimedAmountRow ? latestClaimedAmountRow.claimedHype : null;
+          unlocks.latestEstimatedSellHype = latestSellRow ? latestSellRow.estimatedSellHype : null;
+          unlocks.latestEstimatedSellUsd = latestSellRow ? latestSellRow.estimatedSellUsd : null;
+          unlocks.latestClaimRatePct = latestClaimRow ? latestClaimRow.claimedRatePct : null;
+          unlocks.hasIndependentSellData = hasIndependentSellData;
+        }
+      }
+      if (!unlocks.available || unlocks.latestEstimatedSellHype === null) {
+        missingSources.push("解锁实际抛压");
+        kpiMissingSources.push("解锁实际抛压");
+        realizedMissingSources.push("解锁实际抛压");
+      }
+
+      // -----------------------------------------------------------------------
+      // F0. PoS Staking Emission (Dynamic totalStaked * APR / 365 -> Fallback 27,600/day)
+      // -----------------------------------------------------------------------
+      const rawSe = data.stakingEmission && typeof data.stakingEmission === "object" ? data.stakingEmission : null;
+      const totalStakedHype = rawSe && isFiniteNum(rawSe.totalStakedHype) && rawSe.totalStakedHype > 0 ? rawSe.totalStakedHype : null;
+      const aprPct = rawSe && isFiniteNum(rawSe.aprPct) && rawSe.aprPct > 0 ? rawSe.aprPct : null;
+      const explicitDailyHype = rawSe && isFiniteNum(rawSe.dailyHype) && rawSe.dailyHype > 0 ? rawSe.dailyHype : null;
+
+      let posEmissionDaily;
+      let posSourceMode;
+      let posLabel;
+      if (totalStakedHype !== null && aprPct !== null) {
+        posEmissionDaily = (totalStakedHype * (aprPct / 100)) / 365;
+        posSourceMode = "live";
+        posLabel = `动态 PoS ${(posEmissionDaily / 10000).toFixed(2)}万/日`;
+      } else if (explicitDailyHype !== null) {
+        posEmissionDaily = explicitDailyHype;
+        posSourceMode = rawSe.sourceMode === "fallback" ? "fallback" : "live";
+        posLabel =
+          posSourceMode === "fallback"
+            ? `兜底参考值 ${(posEmissionDaily / 10000).toFixed(2)}万/日`
+            : `实测 PoS ${(posEmissionDaily / 10000).toFixed(2)}万/日`;
+      } else {
+        posEmissionDaily = POS_FALLBACK_DAILY_HYPE;
+        posSourceMode = "fallback";
+        posLabel = "兜底参考值 2.76万/日";
+      }
+
+      const stakingEmission = {
+        dailyHype: posEmissionDaily,
+        monthly30dHype: posEmissionDaily * 30,
+        totalStakedHype,
+        aprPct,
+        sourceMode: posSourceMode,
+        label: posLabel
+      };
+
+      // -----------------------------------------------------------------------
+      // F1. Dual Thresholds (Direct Coin Readout) & 30D True Supply-Demand Net Ledger
+      // -----------------------------------------------------------------------
+      // 双口径团队提取/解锁切换：
+      //   - "normative"：常态估算 1.00万/日（30万/30D），平滑单月批量分发波动
+      //   - "claimed"：链上实测 Claim（取最近月 estimatedSellHype，折合日均 = /30）
+      // 双门槛：
+      //   - spotFloorDaily = teamExtractionDaily（现货提取底线）
+      //   - strictDeflationDaily = posEmissionDaily + teamExtractionDaily（严格净通缩红线）
+      const buyback30dHype = buybacks.available && isFiniteNum(buybacks.totalHype) ? buybacks.totalHype : null;
+      const recent7dBuybackDaily =
+        buybacks.available && isFiniteNum(buybacks.recent7dAvgDailyHype)
+          ? buybacks.recent7dAvgDailyHype
+          : buybacks.available && isFiniteNum(buybacks.avgDailyHype)
+            ? buybacks.avgDailyHype
+            : null;
+      const avg30dBuybackDaily =
+        buybacks.available && isFiniteNum(buybacks.avgDailyHype) ? buybacks.avgDailyHype : null;
+
+      const actualUnlockSold30dHype = unlocks.hasIndependentSellData
+        ? unlocks.latestEstimatedSellHype
+        : unlocks.latestClaimedHype;
+      const teamExtraction30dHype =
+        teamExtractionMode === "normative"
+          ? TEAM_NORMATIVE_DAILY_HYPE * 30
+          : actualUnlockSold30dHype;
+      const teamExtractionDaily =
+        teamExtraction30dHype !== null ? teamExtraction30dHype / 30 : null;
+
+      // Countdown to next monthly 6th Core Contributor claim disclosure (UTC)
+      const refDt = new Date(refTimestampMs);
+      let next6Year = refDt.getUTCFullYear();
+      let next6Month = refDt.getUTCMonth();
+      if (refDt.getUTCDate() >= 6) {
+        next6Month += 1;
+        if (next6Month > 11) {
+          next6Month = 0;
+          next6Year += 1;
+        }
+      }
+      const next6Ms = Date.UTC(next6Year, next6Month, 6, 0, 0, 0);
+      const next6Days = Math.max(0, Math.ceil((next6Ms - refTimestampMs) / 86400000));
+      const next6Label = `${String(next6Month + 1).padStart(2, "0")}-06`;
+
+      const spotFloorDaily = teamExtractionDaily;
+      const strictDeflationDaily =
+        teamExtractionDaily !== null ? posEmissionDaily + teamExtractionDaily : null;
+
+      let zone7d = null;
+      if (
+        recent7dBuybackDaily !== null &&
+        spotFloorDaily !== null &&
+        strictDeflationDaily !== null
+      ) {
+        if (recent7dBuybackDaily >= strictDeflationDaily) zone7d = "green";
+        else if (recent7dBuybackDaily >= spotFloorDaily) zone7d = "yellow";
+        else zone7d = "red";
+      }
+
+      const etfNetFlow30dHype = etf.available && isFiniteNum(etf.totalHype) ? etf.totalHype : null;
+      const etfDailyAvgHype = etfNetFlow30dHype !== null ? etfNetFlow30dHype / 30 : null;
+
+      const thresholds = {
+        teamExtractionMode,
+        teamExtractionDaily,
+        posEmissionDaily,
+        spotFloorDaily,
+        strictDeflationDaily,
+        recent7dBuybackDaily,
+        avg30dBuybackDaily,
+        etfDailyAvgHype,
+        zone7d,
+        nextClaimDateLabel: next6Label,
+        daysToNextClaim: next6Days
+      };
+
+      // 30D True Supply-Demand Net Ledger (ALWAYS includes PoS emission — never inflated >20x!)
+      const posEmission30dHype = stakingEmission.monthly30dHype;
+      const protocolOutflow30dHype =
+        teamExtraction30dHype !== null ? posEmission30dHype + teamExtraction30dHype : posEmission30dHype;
+      const protocolNetHype =
+        buyback30dHype !== null
+          ? buyback30dHype - posEmission30dHype - (teamExtraction30dHype ?? 0)
+          : null;
+      const endogenousCoverageMultiple =
+        buyback30dHype !== null && protocolOutflow30dHype > 0
+          ? buyback30dHype / protocolOutflow30dHype
+          : null;
+      const endogenousCoveragePct =
+        endogenousCoverageMultiple !== null ? endogenousCoverageMultiple * 100 : null;
+
+      const totalRealizedNetHype =
+        protocolNetHype !== null
+          ? protocolNetHype + (etfNetFlow30dHype ?? 0)
+          : etfNetFlow30dHype;
+
+      const realizedFlow30d = {
+        buyback30dHype,
+        buyback30dHistoricalUsd: buybacks.totalUsd,
+        buyback30dHistoricalAvgPriceUsd: buybacks.historicalAvgPriceUsd,
+        buyback30dUsdMtm: buyback30dHype !== null && spotPriceUsd !== null ? buyback30dHype * spotPriceUsd : null,
+        posEmission30dHype,
+        posSourceMode,
+        posLabel,
+        teamExtractionMode,
+        teamExtraction30dHype,
+        actualUnlockSold30dHype,
+        protocolOutflow30dHype,
+        protocolNetHype,
+        protocolNetUsdMtm: protocolNetHype !== null && spotPriceUsd !== null ? protocolNetHype * spotPriceUsd : null,
+        endogenousCoverageMultiple,
+        endogenousCoveragePct,
+        etfNetFlow30dHype,
+        etfNetFlow30dUsdMtm: etfNetFlow30dHype !== null && spotPriceUsd !== null ? etfNetFlow30dHype * spotPriceUsd : null,
+        totalRealizedNetHype,
+        totalRealizedNetUsdMtm:
+          totalRealizedNetHype !== null && spotPriceUsd !== null ? totalRealizedNetHype * spotPriceUsd : null,
+        missingSources: realizedMissingSources
+      };
+
+      // -----------------------------------------------------------------------
+      // F2. Forward Overhang Queue (7D, inclusive of <=7d critical unlock boundary)
+      // -----------------------------------------------------------------------
+      const unstaking7dNominalHype =
+        unstaking.scheduleAvailable && isFiniteNum(unstaking.total7dHype) ? unstaking.total7dHype : null;
+      const expectedUnlock7dHype = isFiniteNum(data.expectedUnlock7dHype)
+        ? data.expectedUnlock7dHype
+        : rawUnstake && isFiniteNum(rawUnstake.expectedUnlock7dHype)
+          ? rawUnstake.expectedUnlock7dHype
+          : 0;
+      const hasForwardQueue = unstaking7dNominalHype !== null || expectedUnlock7dHype > 0;
+      const nominalOverhangHype = hasForwardQueue
+        ? (unstaking7dNominalHype ?? 0) + expectedUnlock7dHype
+        : null;
+      const effectiveOverhangHype =
+        nominalOverhangHype !== null ? nominalOverhangHype * sellThroughFactor : null;
+
+      let dailyBuybackSpeedHype = null;
+      let buybackSpeedSource = null;
+      if (isFiniteNum(buybacks.recent7dAvgDailyHype) && buybacks.recent7dAvgDailyHype > 0) {
+        dailyBuybackSpeedHype = buybacks.recent7dAvgDailyHype;
+        buybackSpeedSource = "recent7d";
+      } else if (isFiniteNum(buybacks.avgDailyHype) && buybacks.avgDailyHype > 0) {
+        dailyBuybackSpeedHype = buybacks.avgDailyHype;
+        buybackSpeedSource = "fallback30d";
+      }
+
+      const daysToAbsorb =
+        effectiveOverhangHype !== null && dailyBuybackSpeedHype !== null && dailyBuybackSpeedHype > 0
+          ? effectiveOverhangHype / dailyBuybackSpeedHype
+          : null;
+
+      const forwardOverhang7d = {
+        available: unstaking.scheduleAvailable,
+        unstaking7dNominalHype,
+        expectedUnlock7dHype,
+        nominalOverhangHype,
+        nominalOverhangUsdMtm:
+          nominalOverhangHype !== null && spotPriceUsd !== null ? nominalOverhangHype * spotPriceUsd : null,
+        sellThroughFactor,
+        effectiveOverhangHype,
+        effectiveOverhangUsdMtm:
+          effectiveOverhangHype !== null && spotPriceUsd !== null ? effectiveOverhangHype * spotPriceUsd : null,
+        recent7dAvgDailyBuybackHype: buybacks.recent7dAvgDailyHype,
+        dailyBuybackSpeedHype,
+        buybackSpeedSource,
+        daysToAbsorb,
+        windowRule: "含 <=7d 到期队列与计划解锁"
+      };
+
+      // -----------------------------------------------------------------------
+      // G. Unified Multi-Factor Alert Engine (30 / 25 / 25 / 20 — 0-19 / 20-49 / >=50)
+      // -----------------------------------------------------------------------
+      // 四因子完全正交去重 + 得分与灯色严格一致：
+      //   1. 7D 内生通缩区间（30分）：红区(<spotFloor) 30分 / 黄区(spotFloor~strictRed) 15分 / 绿区 0分
+      //   2. ETF 连续流向（25分）：连出>=5日且30D转负 25分 / 连出>=3日或30D转负 12分 / 其余 0分
+      //   3. 7D 解质押消化天数（25分）：>=30天 25分 / >=10天 12分 / <10天 0分
+      //   4. 解锁实际领取率（20分）：>=70% 20分 / >=45% 10分 / <45% 0分
+      // 状态灯统一阈值（单因子上限 <=30分，天然杜绝单因子误报红灯）：
+      //   - 0–19 分  → 正常 NORMAL（绿）
+      //   - 20–49 分 → 观察 WATCH（黄）
+      //   - >=50 分  → 高危 CRITICAL（红）
+      const factors = [];
+
+      // Factor 1: 7D Endogenous Deflation Zone (Max Weight: 30)
+      if (zone7d !== null) {
+        let score = 0;
+        let status = "normal";
+        let detail = `7D日均 ${(recent7dBuybackDaily / 10000).toFixed(2)}万 vs 红线 ${(strictDeflationDaily / 10000).toFixed(2)}万`;
+        if (zone7d === "red") { score = 30; status = "critical"; }
+        else if (zone7d === "yellow") { score = 15; status = "watch"; }
+        factors.push({ id: "endogenousZone", name: "7D 内生通缩区间", maxWeight: 30, available: true, score, status, detail });
+      } else {
+        factors.push({ id: "endogenousZone", name: "7D 内生通缩区间", maxWeight: 30, available: false, score: null, status: "excluded", detail: "数据缺失已剔除" });
+      }
+
+      // Factor 2: ETF Consecutive Net Flow (Max Weight: 25)
+      if (etf.available && isFiniteNum(etf.totalUsd)) {
+        let score = 0;
+        let status = "normal";
+        const detail =
+          etf.trailingInflowStreak > 0
+            ? `连续净流入 ${etf.trailingInflowStreak} 交易日`
+            : `连续净流出 ${etf.trailingOutflowStreak} 交易日`;
+        if (etf.trailingOutflowStreak >= 5 && etf.totalUsd < 0) { score = 25; status = "critical"; }
+        else if (etf.trailingOutflowStreak >= 3 || etf.totalUsd < 0) { score = 12; status = "watch"; }
+        factors.push({ id: "etfFlow", name: "ETF 连续流向", maxWeight: 25, available: true, score, status, detail });
+      } else {
+        factors.push({ id: "etfFlow", name: "ETF 连续流向", maxWeight: 25, available: false, score: null, status: "excluded", detail: "数据缺失已剔除" });
+      }
+
+      // Factor 3: 7D Forward Overhang Absorption Days (Max Weight: 25)
+      if (isFiniteNum(daysToAbsorb)) {
+        let score = 0;
+        let status = "normal";
+        const detail = `按 ${Math.round(sellThroughFactor * 100)}% 情景需 ${daysToAbsorb.toFixed(1)} 天回购消化`;
+        if (daysToAbsorb >= 30) { score = 25; status = "critical"; }
+        else if (daysToAbsorb >= 10) { score = 12; status = "watch"; }
+        factors.push({ id: "overhangAbsorb", name: "7D 解质押消化天数", maxWeight: 25, available: true, score, status, detail });
+      } else {
+        factors.push({ id: "overhangAbsorb", name: "7D 解质押消化天数", maxWeight: 25, available: false, score: null, status: "excluded", detail: "数据缺失已剔除" });
+      }
+
+      // Factor 4: Actual Unlock Claimed Rate (Max Weight: 20)
+      if (isFiniteNum(unlocks.latestClaimRatePct)) {
+        let score = 0;
+        let status = "normal";
+        const detail = `实际领取率 ${unlocks.latestClaimRatePct.toFixed(1)}%`;
+        if (unlocks.latestClaimRatePct >= 70) { score = 20; status = "critical"; }
+        else if (unlocks.latestClaimRatePct >= 45) { score = 10; status = "watch"; }
+        factors.push({ id: "claimRate", name: "解锁实际领取率", maxWeight: 20, available: true, score, status, detail });
+      } else {
+        factors.push({ id: "claimRate", name: "解锁实际领取率", maxWeight: 20, available: false, score: null, status: "excluded", detail: "数据缺失已剔除" });
+      }
+
+      const availableFactors = factors.filter((f) => f.available);
+      const rawScore = availableFactors.reduce((acc, f) => acc + f.score, 0);
+      const availableWeightSum = availableFactors.reduce((acc, f) => acc + f.maxWeight, 0);
+      const criticalFactorCount = availableFactors.filter((f) => f.status === "critical").length;
+      const watchFactorCount = availableFactors.filter((f) => f.status === "watch").length;
+      const confidencePct = Math.round((availableWeightSum / 100) * 100);
+
+      let alertLevel = "NORMAL";
+      let alertLabel = "正常 NORMAL";
+      let alertSummary = `得分 ${rawScore}（0–19正常）· 高危级 ${criticalFactorCount} · 观察级 ${watchFactorCount}`;
+
+      if (availableFactors.length === 0) {
+        alertLevel = "WATCH";
+        alertLabel = "待补全";
+        alertSummary = "核心数据源全部缺失，暂无风险结论";
+      } else if (rawScore >= 50) {
+        alertLevel = "CRITICAL";
+        alertLabel = "高危 CRITICAL";
+        alertSummary = `得分 ${rawScore}（≥50高危共振）· 高危级 ${criticalFactorCount} · 观察级 ${watchFactorCount}`;
+      } else if (rawScore >= 20) {
+        alertLevel = "WATCH";
+        alertLabel = "观察 WATCH";
+        alertSummary = `得分 ${rawScore}（20–49观察）· 高危级 ${criticalFactorCount} · 观察级 ${watchFactorCount}`;
+      }
+
+      return {
+        meta: {
+          asOf: typeof meta.asOf === "string" && meta.asOf ? meta.asOf : null,
+          source: typeof meta.source === "string" && meta.source ? meta.source : "Unknown Source",
+          currency: typeof meta.currency === "string" && meta.currency ? meta.currency : "USD",
+          etfMeta: meta.etfMeta && typeof meta.etfMeta === "object" ? meta.etfMeta : null
+        },
+        market: {
+          priceUsd: spotPriceUsd,
+          priceChange24hPct: market && isFiniteNum(market.priceChange24hPct) ? market.priceChange24hPct : null,
+          openInterestUsd: market && isFiniteNum(market.openInterestUsd) ? market.openInterestUsd : null,
+          fundingRate8hPct: market && isFiniteNum(market.fundingRate8hPct) ? market.fundingRate8hPct : null,
+          volume24hUsd: market && isFiniteNum(market.volume24hUsd) ? market.volume24hUsd : null
+        },
+        stakingEmission,
+        thresholds,
+        buybacks,
+        etf,
+        revenue,
+        unstaking,
+        unlocks,
+        realizedFlow30d,
+        forwardOverhang7d,
+        // Backwards-compatible KPI aliases pointing to true PoS-inclusive 30D ledger
+        kpi: {
+          totalBuyDemandHype: buyback30dHype !== null ? buyback30dHype + Math.max(0, etfNetFlow30dHype ?? 0) : null,
+          totalBuyDemandUsd:
+            buyback30dHype !== null && spotPriceUsd !== null
+              ? (buyback30dHype + Math.max(0, etfNetFlow30dHype ?? 0)) * spotPriceUsd
+              : null,
+          totalSellPressureHype: protocolOutflow30dHype + Math.max(0, -(etfNetFlow30dHype ?? 0)),
+          totalSellPressureUsd:
+            spotPriceUsd !== null
+              ? (protocolOutflow30dHype + Math.max(0, -(etfNetFlow30dHype ?? 0))) * spotPriceUsd
+              : null,
+          netDeflationHype: totalRealizedNetHype,
+          netDeflationUsd: realizedFlow30d.totalRealizedNetUsdMtm,
+          coverageRatioPct: endogenousCoveragePct
+        },
+        missingSources,
+        kpiMissingSources,
+        alert: {
+          level: alertLevel,
+          label: alertLabel,
+          summary: alertSummary,
+          rawScore,
+          availableWeightSum,
+          confidencePct,
+          criticalFactorCount,
+          watchFactorCount,
+          triggeredCount: criticalFactorCount,
+          factors
+        }
+      };
+    }
+
+    // =========================================================================
+    // 3. UI FORMATTERS & HELPERS
+    // =========================================================================
+    const PENDING_TEXT = "Data Pending / Unavailable";
+    const chartRegistry = {};
+    let currentBuybackUnit = "HYPE"; // "HYPE" | "USD"
+    let currentSellThroughFactor = 0.5; // 0.3 (谨慎) | 0.5 (中性) | 1.0 (极端)
+    let currentTeamExtractionMode = "claimed"; // "claimed" (链上实测，默认) | "normative" (常态估算压力测试)
+    let hideNominalUnlock = true; // Module 5: 默认隐藏名义解锁灰柱以释放 Y 轴刻度
+
+    function fmtWan(num, signed = false) {
+      if (typeof num !== "number" || !Number.isFinite(num)) return PENDING_TEXT;
+      const sign = signed ? (num > 0 ? "+" : num < 0 ? "-" : "") : (num < 0 ? "-" : "");
+      return `${sign}${(Math.abs(num) / 10000).toFixed(2)}万`;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function fmtCompact(num, prefix = "", suffix = "", signed = false) {
+      if (typeof num !== "number" || !Number.isFinite(num)) return PENDING_TEXT;
+      const sign = signed ? (num > 0 ? "+" : num < 0 ? "-" : "") : (num < 0 ? "-" : "");
+      const abs = Math.abs(num);
+      let body;
+      if (abs >= 1e9) body = `${(abs / 1e9).toFixed(2)}B`;
+      else if (abs >= 1e6) body = `${(abs / 1e6).toFixed(2)}M`;
+      else if (abs >= 1e3) body = `${(abs / 1e3).toFixed(1)}K`;
+      else body = abs.toFixed(2);
+      return `${sign}${prefix}${body}${suffix}`;
+    }
+
+    function fmtInt(num) {
+      if (typeof num !== "number" || !Number.isFinite(num)) return PENDING_TEXT;
+      return Math.round(num).toLocaleString("en-US");
+    }
+
+    function fmtPct(num, digits = 2, signed = false) {
+      if (typeof num !== "number" || !Number.isFinite(num)) return PENDING_TEXT;
+      const sign = signed && num > 0 ? "+" : "";
+      return `${sign}${num.toFixed(digits)}%`;
+    }
+
+    function fmtCountdown(ms) {
+      if (typeof ms !== "number" || !Number.isFinite(ms)) return PENDING_TEXT;
+      if (ms <= 0) return "已可流通";
+      const totalMin = Math.floor(ms / 60000);
+      const d = Math.floor(totalMin / 1440);
+      const h = Math.floor((totalMin % 1440) / 60);
+      const m = totalMin % 60;
+      return `${d}d ${h}h ${m}m`;
+    }
+
+    function pendingHtml(reason) {
+      return `
+        <div class="pending-box">
+          <span class="pending-badge">${PENDING_TEXT}</span>
+          <div class="pending-desc">${escapeHtml(reason)}</div>
+        </div>
+      `;
+    }
+
+    function destroyChart(id) {
+      if (chartRegistry[id]) {
+        chartRegistry[id].destroy();
+        delete chartRegistry[id];
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove("show"), 3200);
+    }
+
+    // Shared Chart.js dark styling
+    function baseChartOptions(yTickFormatter) {
+      return {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: {
+            labels: { color: "#94a3b8", boxWidth: 11, font: { size: 11 } }
+          },
+          tooltip: {
+            backgroundColor: "#111a24",
+            borderColor: "rgba(148,163,184,0.25)",
+            borderWidth: 1,
+            titleColor: "#eef4f8",
+            bodyColor: "#cbd5e1",
+            padding: 10
+          }
+        },
+        scales: {
+          x: {
+            grid: { color: "rgba(148,163,184,0.06)" },
+            ticks: { color: "#64748b", maxRotation: 0, autoSkip: true, maxTicksLimit: 8, font: { size: 11 } }
+          },
+          y: {
+            grid: { color: "rgba(148,163,184,0.08)" },
+            ticks: {
+              color: "#94a3b8",
+              font: { size: 11 },
+              callback: yTickFormatter
+            }
+          }
+        }
+      };
+    }
+
+    // =========================================================================
+    // 4. MODULE RENDERERS (Strictly Bound to calcTokenomicsMetrics Output)
+    // =========================================================================
+    function renderHeaderAndMarket(m) {
+      document.getElementById("metaSource").textContent = m.meta.source;
+      document.getElementById("metaAsOf").textContent = m.meta.asOf || PENDING_TEXT;
+
+      const setTicker = (id, valHtml, cls = "") => {
+        const el = document.getElementById(id);
+        el.className = `ticker-val mono ${cls}`;
+        el.innerHTML = valHtml;
+      };
+
+      setTicker(
+        "mktPrice",
+        m.market.priceUsd !== null ? `$${m.market.priceUsd.toFixed(2)}` : `<span class="pending-inline">${PENDING_TEXT}</span>`
+      );
+      setTicker(
+        "mktChange",
+        m.market.priceChange24hPct !== null ? fmtPct(m.market.priceChange24hPct, 2, true) : `<span class="pending-inline">${PENDING_TEXT}</span>`,
+        m.market.priceChange24hPct === null ? "" : (m.market.priceChange24hPct >= 0 ? "text-pos" : "text-neg")
+      );
+      setTicker(
+        "mktOi",
+        m.market.openInterestUsd !== null ? fmtCompact(m.market.openInterestUsd, "$") : `<span class="pending-inline">${PENDING_TEXT}</span>`
+      );
+      setTicker(
+        "mktFunding",
+        m.market.fundingRate8hPct !== null ? fmtPct(m.market.fundingRate8hPct, 4, true) : `<span class="pending-inline">${PENDING_TEXT}</span>`,
+        m.market.fundingRate8hPct === null ? "" : (m.market.fundingRate8hPct >= 0 ? "text-pos" : "text-neg")
+      );
+      setTicker(
+        "mktVolume",
+        m.market.volume24hUsd !== null ? fmtCompact(m.market.volume24hUsd, "$") : `<span class="pending-inline">${PENDING_TEXT}</span>`
+      );
+
+      // Missing Banner
+      const banner = document.getElementById("missingBanner");
+      if (m.missingSources.length > 0) {
+        banner.classList.add("visible");
+        const kpiExclPart =
+          m.kpiMissingSources.length > 0
+            ? `；净供需总览不含缺失项：${m.kpiMissingSources.join("、")}`
+            : "；净供需总览四项核心数据源完整";
+        document.getElementById("missingBannerText").textContent =
+          `缺失数据源：${m.missingSources.join("、")}，对应模块已安全降级为 ${PENDING_TEXT}${kpiExclPart}（未用 0 值伪造）。`;
+        document.getElementById("missingConfidenceBadge").textContent =
+          m.alert.confidencePct < 100
+            ? `预警置信度受缺失项影响：${m.alert.confidencePct}%`
+            : "预警置信度：100%（未受缺失项影响）";
+      } else {
+        banner.classList.remove("visible");
+      }
+    }
+
+    function renderModule1KPI(m) {
+      // -----------------------------------------------------------------------
+      // KPI 1: Buyback vs Dual Inflation Thresholds (Direct Coin Readout + 3-Zone Ruler)
+      // -----------------------------------------------------------------------
+      const th = m.thresholds;
+      const se = m.stakingEmission;
+      const zoneBadge = document.getElementById("kpiZoneBadge");
+      const buyback7dEl = document.getElementById("kpiBuyback7dDaily");
+      const gaugeSubEl = document.getElementById("kpiGaugeSub");
+      const posModeEl = document.getElementById("kpiPosModeNote");
+      const gaugeWrapEl = document.getElementById("kpiGaugeWrap");
+      const etfDailyEl = document.getElementById("kpiEtfDailyNote");
+
+      posModeEl.textContent = se.label;
+      posModeEl.className = `scenario-note mono ${se.sourceMode === "fallback" ? "text-warn" : "text-pos"}`;
+
+      const nextClaimTxt =
+        th.nextClaimDateLabel && typeof th.daysToNextClaim === "number"
+          ? ` · 距 ${th.nextClaimDateLabel} 公布约 ${th.daysToNextClaim} 天`
+          : "";
+      gaugeSubEl.textContent =
+        th.avg30dBuybackDaily !== null
+          ? `30D 日均回购：${fmtWan(th.avg30dBuybackDaily)}/日${nextClaimTxt}`
+          : `30D 日均回购：${PENDING_TEXT}${nextClaimTxt}`;
+
+      if (th.recent7dBuybackDaily !== null) {
+        buyback7dEl.textContent = `${fmtWan(th.recent7dBuybackDaily)} HYPE/日`;
+        buyback7dEl.className = `kpi-primary mono ${th.zone7d === "green" ? "text-pos" : th.zone7d === "yellow" ? "text-warn" : th.zone7d === "red" ? "text-neg" : ""}`;
+      } else {
+        buyback7dEl.innerHTML = `<span class="pending-inline">${PENDING_TEXT}</span>`;
+      }
+
+      if (th.zone7d === "green") {
+        zoneBadge.textContent = "严格净通缩";
+        zoneBadge.className = "pill pos";
+      } else if (th.zone7d === "yellow") {
+        zoneBadge.textContent = "仅覆现货";
+        zoneBadge.className = "pill warn";
+      } else if (th.zone7d === "red") {
+        zoneBadge.textContent = "低于底线";
+        zoneBadge.className = "pill neg";
+      } else {
+        zoneBadge.textContent = "待补全";
+        zoneBadge.className = "pill warn";
+      }
+
+      if (
+        th.recent7dBuybackDaily !== null &&
+        th.spotFloorDaily !== null &&
+        th.strictDeflationDaily !== null
+      ) {
+        const scaleMax = Math.max(
+          th.strictDeflationDaily * 1.45,
+          th.recent7dBuybackDaily * 1.15,
+          (th.avg30dBuybackDaily ?? 0) * 1.15,
+          1
+        );
+        const redPct = Math.min(100, Math.max(0, (th.spotFloorDaily / scaleMax) * 100));
+        const yellowPct = Math.min(100 - redPct, Math.max(0, ((th.strictDeflationDaily - th.spotFloorDaily) / scaleMax) * 100));
+        const greenPct = Math.max(0, 100 - redPct - yellowPct);
+        const ptr7dPct = Math.min(98, Math.max(2, (th.recent7dBuybackDaily / scaleMax) * 100));
+        const ptr30dPct =
+          th.avg30dBuybackDaily !== null
+            ? Math.min(98, Math.max(2, (th.avg30dBuybackDaily / scaleMax) * 100))
+            : null;
+
+        gaugeWrapEl.innerHTML = `
+          <div class="gauge-stage">
+            ${ptr30dPct !== null ? `<div class="gauge-ptr-30d" style="left:${ptr30dPct.toFixed(1)}%;" title="30D 日均回购 ${fmtWan(th.avg30dBuybackDaily)}/日"></div>` : ""}
+            <div class="gauge-ptr-7d" style="left:${ptr7dPct.toFixed(1)}%;" title="近 7D 日均回购 ${fmtWan(th.recent7dBuybackDaily)}/日">
+              <span class="dot"></span>
+              <span class="stem"></span>
+            </div>
+            <div class="gauge-track">
+              <div class="gauge-seg red" style="width:${redPct.toFixed(1)}%;" title="红区：&lt; 现货提取底线 ${fmtWan(th.spotFloorDaily)}/日"></div>
+              <div class="gauge-seg yellow" style="width:${yellowPct.toFixed(1)}%;" title="黄区：${fmtWan(th.spotFloorDaily)} ~ ${fmtWan(th.strictDeflationDaily)}/日"></div>
+              <div class="gauge-seg green" style="width:${greenPct.toFixed(1)}%;" title="绿区：&gt; 严格净通缩红线 ${fmtWan(th.strictDeflationDaily)}/日"></div>
+            </div>
+          </div>
+          <div class="gauge-ticks mono">
+            <span>底线 <strong class="text-neg">${fmtWan(th.spotFloorDaily)}</strong></span>
+            <span>红线 <strong class="text-pos">${fmtWan(th.strictDeflationDaily)}</strong></span>
+            <span class="gauge-legend">
+              <span>● 7D实心</span>
+              <span style="color:var(--accent-cyan);">┊ 30D虚线</span>
+            </span>
+          </div>
+        `;
+      } else {
+        gaugeWrapEl.innerHTML = `<div class="pending-inline" style="padding:10px 0;">双门槛刻度尺：${PENDING_TEXT}</div>`;
+      }
+
+      etfDailyEl.innerHTML =
+        th.etfDailyAvgHype !== null
+          ? `<span>30D ETF 折合日均：<strong class="${th.etfDailyAvgHype >= 0 ? "text-pos" : "text-neg"}">${fmtWan(th.etfDailyAvgHype, true)} HYPE/日</strong>（外生买盘，不计入内生红线）</span>`
+          : `<span>30D ETF 折合日均：<span class="pending-inline">${PENDING_TEXT}</span>（外生买盘）</span>`;
+
+      // -----------------------------------------------------------------------
+      // KPI 2: 30D True Supply-Demand Net Ledger (6-Row Aligned Accounting Table)
+      // -----------------------------------------------------------------------
+      const rf = m.realizedFlow30d;
+      const netBadge = document.getElementById("kpiNetBadge");
+      const ledgerRowsEl = document.getElementById("kpiLedgerRows");
+      const ledgerFooterEl = document.getElementById("kpiLedgerFooter");
+      const ledgerSubEl = document.getElementById("kpiLedgerSub");
+
+      if (rf.totalRealizedNetHype !== null) {
+        netBadge.textContent = rf.totalRealizedNetHype >= 0 ? "净通缩" : "净通胀";
+        netBadge.className = `pill ${rf.totalRealizedNetHype >= 0 ? "pos" : "neg"}`;
+      } else {
+        netBadge.textContent = "待补全";
+        netBadge.className = "pill warn";
+      }
+
+      const modeTag = rf.teamExtractionMode === "normative" ? "常态 1.00万/日" : "链上实测";
+      const posTag = rf.posSourceMode === "fallback" ? "兜底 2.76万/日" : "动态 PoS";
+      const endoCovTxt =
+        rf.endogenousCoverageMultiple !== null
+          ? `内生覆盖 ${rf.endogenousCoverageMultiple.toFixed(2)}x`
+          : `内生覆盖 ${PENDING_TEXT}`;
+      const totalMtmTxt =
+        rf.totalRealizedNetUsdMtm !== null
+          ? `MtM ${fmtCompact(rf.totalRealizedNetUsdMtm, "$", "", true)}`
+          : `MtM ${PENDING_TEXT}`;
+
+      ledgerSubEl.textContent =
+        rf.missingSources.length > 0
+          ? `不含缺失项：${rf.missingSources.join("、")}（统一按现价 MtM 折算）`
+          : `按现价 ${m.market.priceUsd !== null ? `$${m.market.priceUsd.toFixed(2)}` : PENDING_TEXT} MtM 统一折算`;
+      ledgerSubEl.className = `card-subtitle ${rf.missingSources.length > 0 ? "text-warn" : ""}`;
+
+      ledgerRowsEl.innerHTML = `
+        <div class="ledger-row">
+          <span class="lbl">+ 回购销毁</span>
+          <span class="val text-pos">${rf.buyback30dHype !== null ? fmtCompact(rf.buyback30dHype, "+", " HYPE") : PENDING_TEXT}</span>
+        </div>
+        <div class="ledger-row">
+          <span class="lbl">− PoS 增发 <span class="tag-mini">(${escapeHtml(posTag)})</span></span>
+          <span class="val text-neg">−${fmtCompact(rf.posEmission30dHype, "", " HYPE")}</span>
+        </div>
+        <div class="ledger-row">
+          <span class="lbl">− 实际解锁/提取 <span class="tag-mini">(${escapeHtml(modeTag)})</span></span>
+          <span class="val text-neg">${rf.teamExtraction30dHype !== null ? `−${fmtCompact(rf.teamExtraction30dHype, "", " HYPE")}` : PENDING_TEXT}</span>
+        </div>
+        <div class="ledger-row subtotal">
+          <span class="lbl">= 协议内生净额 <span class="tag-mini">(${endoCovTxt})</span></span>
+          <span class="val ${rf.protocolNetHype === null ? "" : rf.protocolNetHype >= 0 ? "text-pos" : "text-neg"}">${rf.protocolNetHype !== null ? fmtCompact(rf.protocolNetHype, "", " HYPE", true) : PENDING_TEXT}</span>
+        </div>
+        <div class="ledger-row">
+          <span class="lbl">+ ETF 净流入</span>
+          <span class="val ${rf.etfNetFlow30dHype === null ? "text-warn" : rf.etfNetFlow30dHype >= 0 ? "text-pos" : "text-neg"}">${rf.etfNetFlow30dHype !== null ? fmtCompact(rf.etfNetFlow30dHype, "", " HYPE", true) : PENDING_TEXT}</span>
+        </div>
+        <div class="ledger-row total">
+          <span class="lbl">= 全口径总净额 <span class="tag-mini">(${totalMtmTxt})</span></span>
+          <span class="val ${rf.totalRealizedNetHype === null ? "" : rf.totalRealizedNetHype >= 0 ? "text-pos" : "text-neg"}">${rf.totalRealizedNetHype !== null ? fmtCompact(rf.totalRealizedNetHype, "", " HYPE", true) : PENDING_TEXT}</span>
+        </div>
+      `;
+
+      const histRef =
+        rf.buyback30dHistoricalUsd !== null && rf.buyback30dHistoricalAvgPriceUsd !== null
+          ? `回购历史实耗 ${fmtCompact(rf.buyback30dHistoricalUsd, "$")} · 均价 $${rf.buyback30dHistoricalAvgPriceUsd.toFixed(2)}`
+          : `回购历史实耗 ${PENDING_TEXT}`;
+      ledgerFooterEl.innerHTML = `<span>${histRef}</span>`;
+
+      // -----------------------------------------------------------------------
+      // KPI 3: Supply-Demand Risk & Forward Radar (Integrated 7D Overhang + Unified Alert)
+      // -----------------------------------------------------------------------
+      const fo = m.forwardOverhang7d;
+      const overhangMainEl = document.getElementById("kpiOverhangMain");
+      const overhangSubEl = document.getElementById("kpiOverhangSub");
+
+      if (fo.effectiveOverhangHype !== null) {
+        const absorbTxt =
+          fo.daysToAbsorb !== null ? `约 ${fo.daysToAbsorb.toFixed(1)} 天消化` : `消化天数 ${PENDING_TEXT}`;
+        const absorbCls =
+          fo.daysToAbsorb === null ? "" : fo.daysToAbsorb >= 30 ? "text-neg" : fo.daysToAbsorb >= 10 ? "text-warn" : "text-pos";
+        overhangMainEl.innerHTML = `有效悬顶 ${fmtCompact(fo.effectiveOverhangHype, "", " HYPE")}（MtM ${fo.effectiveOverhangUsdMtm !== null ? fmtCompact(fo.effectiveOverhangUsdMtm, "$") : PENDING_TEXT}）· <span class="${absorbCls}">${absorbTxt}</span>`;
+        const speedNote =
+          fo.buybackSpeedSource === "recent7d"
+            ? `近7D日均 ${fmtWan(fo.dailyBuybackSpeedHype)}/日`
+            : fo.buybackSpeedSource === "fallback30d"
+              ? `回退30D日均 ${fmtWan(fo.dailyBuybackSpeedHype)}/日`
+              : `回购速度 ${PENDING_TEXT}`;
+        overhangSubEl.innerHTML = `情景假设系数，非实测值 · 名义 ${fmtCompact(fo.nominalOverhangHype)}<br>${escapeHtml(fo.windowRule)} · ${speedNote}`;
+      } else {
+        overhangMainEl.innerHTML = `<span class="pending-inline">${PENDING_TEXT}</span>`;
+        overhangSubEl.textContent = `未来 7D 悬顶队列缺失（${fo.windowRule}）`;
+      }
+
+      const alert = m.alert;
+      const light = document.getElementById("alertLight");
+      light.className = `status-light ${alert.level}`;
+      document.getElementById("alertLevelLabel").textContent = alert.label;
+      document.getElementById("alertSummaryText").textContent = alert.summary;
+
+      const factorHtml = alert.factors
+        .map((f) => {
+          const scoreTxt = f.available ? `${f.score}/${f.maxWeight}` : "N/A";
+          return `
+            <div class="factor-chip ${f.status}" title="${escapeHtml(f.detail)}">
+              <span>${escapeHtml(f.name)}</span>
+              <span class="mono">${scoreTxt}</span>
+            </div>
+          `;
+        })
+        .join("");
+      document.getElementById("alertFactorList").innerHTML = factorHtml;
+
+      document.getElementById("alertScoreMeta").innerHTML = `
+        <span class="mono">得分 ${alert.rawScore}/${alert.availableWeightSum} (0-19绿/20-49黄/≥50红)</span>
+        <span>·</span>
+        <span class="mono ${alert.confidencePct < 100 ? "text-warn" : ""}">置信度 ${alert.confidencePct}%</span>
+      `;
+    }
+
+    function renderModule2Buybacks(m) {
+      const container = document.getElementById("buybackContent");
+      const subEl = document.getElementById("buybackSubSummary");
+      destroyChart("buybackChart");
+
+      if (!m.buybacks.available) {
+        subEl.textContent = "30 日回购数据缺失";
+        container.innerHTML = pendingHtml("30 日协议回购数据源未返回有效记录，已降级展示占位状态。");
+        return;
+      }
+
+      const isHype = currentBuybackUnit === "HYPE";
+      const bars = isHype ? m.buybacks.hypeSeries : m.buybacks.usdSeries;
+      const ma7 = isHype ? m.buybacks.ma7Hype : m.buybacks.ma7Usd;
+      const totalText = isHype
+        ? `${fmtCompact(m.buybacks.totalHype, "", " HYPE")}（日均 ${fmtCompact(m.buybacks.avgDailyHype, "", " HYPE")}）`
+        : `${fmtCompact(m.buybacks.totalUsd, "$")}（日均 ${fmtCompact(m.buybacks.avgDailyUsd, "$")}）`;
+      const missNote = m.buybacks.missingDays > 0 ? ` · 跳过 ${m.buybacks.missingDays} 个缺失日` : "";
+      subEl.textContent = `30 日累计：${totalText}${missNote}`;
+
+      container.innerHTML = `<div class="chart-box"><canvas id="buybackChart"></canvas></div>`;
+      if (typeof Chart === "undefined") {
+        container.innerHTML = pendingHtml("Chart.js 图表库未能加载（离线或 CDN 受限），核心指标已在上方完成计算。");
+        return;
+      }
+
+      const ctx = document.getElementById("buybackChart").getContext("2d");
+      const opts = baseChartOptions((val) => (isHype ? fmtCompact(val, "", " HYPE") : fmtCompact(val, "$")));
+      opts.scales.y.title = {
+        display: true,
+        text: isHype ? "回购量 (HYPE)" : "回购金额 (USD)",
+        color: "#94a3b8",
+        font: { size: 11 }
+      };
+      opts.plugins.tooltip.callbacks = {
+        label: (ctxItem) => {
+          const v = ctxItem.raw;
+          if (v === null || v === undefined) return `${ctxItem.dataset.label}: ${PENDING_TEXT}`;
+          return isHype
+            ? `${ctxItem.dataset.label}: ${fmtInt(v)} HYPE`
+            : `${ctxItem.dataset.label}: $${fmtInt(v)}`;
+        }
+      };
+
+      chartRegistry.buybackChart = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: m.buybacks.dates.map((d) => d.slice(5)),
+          datasets: [
+            {
+              type: "bar",
+              label: isHype ? "每日回购 (HYPE)" : "每日回购 (USD)",
+              data: bars,
+              backgroundColor: "rgba(80, 227, 194, 0.55)",
+              borderColor: "#50e3c2",
+              borderWidth: 1,
+              borderRadius: 3
+            },
+            {
+              type: "line",
+              label: isHype ? "7D 移动平均 (HYPE)" : "7D 移动平均 (USD)",
+              data: ma7,
+              borderColor: "#38bdf8",
+              backgroundColor: "#38bdf8",
+              borderWidth: 2,
+              pointRadius: 1.5,
+              tension: 0.3,
+              spanGaps: true
+            }
+          ]
+        },
+        options: opts
+      });
+    }
+
+    function renderModule3Etf(m) {
+      const container = document.getElementById("etfContent");
+      const badge = document.getElementById("etfCumBadge");
+      const subEl = document.getElementById("etfSubSummary");
+      destroyChart("etfChart");
+
+      if (!m.etf.available) {
+        badge.textContent = PENDING_TEXT;
+        badge.className = "pill warn mono";
+        subEl.textContent = "ETF 每日净流向接口未更新 / 休市 / 超时";
+        container.innerHTML = pendingHtml("ETF 净流向数据源返回 null 或空数组，已安全降级（未以 0 值伪造）。");
+        return;
+      }
+
+      const cumUsd = m.etf.totalUsd;
+      const cumHype = m.etf.totalHype;
+      badge.textContent = `30 自然日累计: ${fmtCompact(cumUsd, "$", "", true)}`;
+      badge.className = `pill mono ${cumUsd !== null && cumUsd >= 0 ? "pos" : "neg"}`;
+      const streakTxt =
+        m.etf.trailingInflowStreak > 0
+          ? `连续净流入 ${m.etf.trailingInflowStreak} 交易日`
+          : m.etf.trailingOutflowStreak > 0
+            ? `连续净流出 ${m.etf.trailingOutflowStreak} 交易日`
+            : "最新交易日持平";
+      const etfMeta = m.meta.etfMeta;
+      const aumTxt =
+        etfMeta && typeof etfMeta.netAssetsUsd === "number"
+          ? ` · AUM ${fmtCompact(etfMeta.netAssetsUsd, "$")} (${Array.isArray(etfMeta.funds) ? etfMeta.funds.join("/") : "US Spot"})`
+          : "";
+      subEl.textContent = `30D 净流向 ${fmtCompact(cumHype, "", " HYPE", true)} · 最新交易日 ${fmtCompact(m.etf.latestUsd, "$", "", true)} · ${streakTxt}${aumTxt}`;
+
+      container.innerHTML = `<div class="chart-box"><canvas id="etfChart"></canvas></div>`;
+      if (typeof Chart === "undefined") {
+        container.innerHTML = pendingHtml("Chart.js 图表库未能加载。");
+        return;
+      }
+
+      const ctx = document.getElementById("etfChart").getContext("2d");
+      const opts = baseChartOptions((val) => fmtCompact(val, "$", "", true));
+      opts.scales.y.title = { display: true, text: "净流向 (USD)", color: "#94a3b8", font: { size: 11 } };
+      opts.plugins.tooltip.callbacks = {
+        label: (ctxItem) => {
+          const idx = ctxItem.dataIndex;
+          const usd = m.etf.netFlowUsdSeries[idx];
+          const hype = m.etf.netFlowHypeSeries[idx];
+          if (usd === null && hype === null) return `净流向: ${PENDING_TEXT}`;
+          return `净流向: ${fmtCompact(usd, "$", "", true)} (${fmtCompact(hype, "", " HYPE", true)})`;
+        }
+      };
+
+      const bgColors = m.etf.netFlowUsdSeries.map((v) =>
+        v === null ? "rgba(148,163,184,0.2)" : v >= 0 ? "rgba(16, 185, 129, 0.72)" : "rgba(244, 63, 94, 0.75)"
+      );
+
+      chartRegistry.etfChart = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: m.etf.dates.map((d) => d.slice(5)),
+          datasets: [
+            {
+              label: "每日 ETF 净流入/流出 (USD)",
+              data: m.etf.netFlowUsdSeries,
+              backgroundColor: bgColors,
+              borderRadius: 3
+            }
+          ]
+        },
+        options: opts
+      });
+    }
+
+    function renderModule4Unstaking(m) {
+      const chartArea = document.getElementById("unstakeChartArea");
+      const tableArea = document.getElementById("unstakeTableArea");
+      const badge = document.getElementById("unstakeTotalBadge");
+      const subEl = document.getElementById("unstakeSubSummary");
+      destroyChart("unstakeChart");
+
+      if (!m.unstaking.scheduleAvailable) {
+        badge.textContent = PENDING_TEXT;
+        badge.className = "pill warn mono";
+        subEl.textContent = "未来 7 日解质押队列数据缺失";
+        chartArea.innerHTML = pendingHtml("巨鲸解质押日程数据不可用，已安全降级展示。");
+      } else {
+        badge.textContent = `未来 7D: ${fmtCompact(m.unstaking.total7dHype, "", " HYPE")}`;
+        badge.className = `pill mono ${m.unstaking.total7dHype >= 3000000 ? "neg" : m.unstaking.total7dHype >= 1500000 ? "warn" : ""}`;
+        const top2Txt =
+          m.unstaking.top2AddressSharePct !== null
+            ? ` · 前 2 大主体占 ${fmtPct(m.unstaking.top2AddressSharePct, 1)}`
+            : "";
+        const peakTxt =
+          m.unstaking.peakDay && m.unstaking.peakDay.date
+            ? ` · 峰日 ${m.unstaking.peakDay.date.slice(5)} (${fmtCompact(m.unstaking.peakDay.hypeAmount)})`
+            : "";
+        subEl.textContent = `预计总值 ${fmtCompact(m.unstaking.total7dUsd, "$")}${top2Txt}${peakTxt}`;
+
+        chartArea.innerHTML = `<div class="chart-box compact"><canvas id="unstakeChart"></canvas></div>`;
+        if (typeof Chart !== "undefined") {
+          const ctx = document.getElementById("unstakeChart").getContext("2d");
+          const opts = baseChartOptions((val) => fmtCompact(val, "", " HYPE"));
+          opts.scales.y.title = { display: true, text: "预计到期释放 (HYPE)", color: "#94a3b8", font: { size: 11 } };
+          opts.plugins.tooltip.callbacks = {
+            label: (ctxItem) => {
+              const idx = ctxItem.dataIndex;
+              const h = m.unstaking.hypeSeries[idx];
+              const u = m.unstaking.usdSeries[idx];
+              const cnt = m.unstaking.whaleCounts[idx];
+              return `到期释放: ${fmtInt(h)} HYPE (${fmtCompact(u, "$")}) · ${cnt !== null ? cnt + " 笔" : ""}`;
+            }
+          };
+
+          chartRegistry.unstakeChart = new Chart(ctx, {
+            type: "bar",
+            data: {
+              labels: m.unstaking.dates.map((d) => d.slice(5)),
+              datasets: [
+                {
+                  type: "line",
+                  label: "释放趋势 (Area)",
+                  data: m.unstaking.hypeSeries,
+                  borderColor: "#f59e0b",
+                  backgroundColor: "rgba(245, 158, 11, 0.14)",
+                  fill: true,
+                  tension: 0.3,
+                  pointRadius: 3
+                },
+                {
+                  type: "bar",
+                  label: "每日到期量 (HYPE)",
+                  data: m.unstaking.hypeSeries,
+                  backgroundColor: m.unstaking.hypeSeries.map((_, i) =>
+                    i < 3 ? "rgba(244, 63, 94, 0.62)" : "rgba(245, 158, 11, 0.45)"
+                  ),
+                  borderRadius: 4
+                }
+              ]
+            },
+            options: opts
+          });
+        }
+      }
+
+      if (!m.unstaking.whalesAvailable) {
+        tableArea.innerHTML = `<div class="pending-desc" style="padding:8px 0;">大额解质押地址明细：<span class="pending-inline">${PENDING_TEXT}</span></div>`;
+      } else {
+        const rowsHtml = m.unstaking.whales
+          .map((w) => {
+            const clusterTitle =
+              w.entityClusterSize > 1
+                ? `${w.label}｜共 ${w.entityClusterSize} 个关联地址同步解质押，7D 累计 ${fmtInt(w.entityTotalHype)} HYPE（占队列 ${fmtPct(w.entitySharePct, 1)}）`
+                : "";
+            const batchTitle =
+              w.batchCount > 1
+                ? `${w.address}｜7D 共 ${w.batchCount} 笔，累计 ${fmtInt(w.addrTotalHype)} HYPE（占队列 ${fmtPct(w.addrSharePct, 1)}）`
+                : clusterTitle || w.address;
+            const batchBadge =
+              w.batchCount > 1
+                ? `<span class="badge-batch" title="${escapeHtml(batchTitle)}">分批×${w.batchCount}</span>`
+                : w.entityClusterSize > 1
+                  ? `<span class="badge-batch" title="${escapeHtml(clusterTitle)}">集群×${w.entityClusterSize}</span>`
+                  : "";
+            const batchSub =
+              w.batchCount > 1 && w.addrTotalHype !== null
+                ? `<div class="whale-batch-sub">7D 累计 ${fmtCompact(w.addrTotalHype)} · 占 ${fmtPct(w.addrSharePct, 1)}</div>`
+                : w.entityClusterSize > 1 && w.entityTotalHype !== null
+                  ? `<div class="whale-batch-sub">集群 7D 累计 ${fmtCompact(w.entityTotalHype)} · 占 ${fmtPct(w.entitySharePct, 1)}</div>`
+                  : "";
+            const labelHtml = w.isKnownEntity
+              ? `<span class="badge-entity" title="${escapeHtml(clusterTitle || w.label)}">机构 · ${escapeHtml(w.label)}</span>`
+              : `<span class="badge-anon" title="${escapeHtml(w.label)}">匿名 · Staker</span>`;
+            return `
+            <tr>
+              <td class="mono" title="${escapeHtml(batchTitle)}">
+                <div>${escapeHtml(w.shortAddress)}${batchBadge}</div>
+                ${batchSub}
+              </td>
+              <td>${labelHtml}</td>
+              <td class="num mono">${w.amountHype !== null ? fmtInt(w.amountHype) : PENDING_TEXT}</td>
+              <td class="num mono">${w.usdValue !== null ? fmtCompact(w.usdValue, "$") : PENDING_TEXT}</td>
+              <td class="num mono ${w.remainingMs !== null && w.remainingMs < 72 * 3600000 ? "text-neg" : "text-warn"}">${fmtCountdown(w.remainingMs)}</td>
+            </tr>
+          `;
+          })
+          .join("");
+        tableArea.innerHTML = `
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>大额地址</th>
+                  <th>标签</th>
+                  <th class="num">数量 (HYPE)</th>
+                  <th class="num">估算市值</th>
+                  <th class="num">可流通倒计时</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        `;
+      }
+    }
+
+    function renderModule5Unlocks(m) {
+      const supplyEl = document.getElementById("supplyStrip");
+      const contentEl = document.getElementById("unlockContent");
+      const badge = document.getElementById("unlockClaimRateBadge");
+      const subEl = document.getElementById("unlockSubSummary");
+      const toggleBtn = document.getElementById("btnToggleNominal");
+      destroyChart("unlockChart");
+
+      if (toggleBtn) {
+        toggleBtn.classList.toggle("active", hideNominalUnlock);
+        toggleBtn.textContent = hideNominalUnlock ? "隐藏名义解锁" : "显示名义解锁";
+      }
+
+      const nominalNote =
+        m.unlocks.latestNominalHype !== null
+          ? `名义上限 ${fmtCompact(m.unlocks.latestNominalHype)}/月`
+          : "名义上限待补全";
+      const sellModeNote = m.unlocks.hasIndependentSellData
+        ? "含独立实际领取与估算抛压"
+        : "暂未接入独立转出/抛售流，图表仅展示链上实际领取（避免将领取误判为 100% 抛售）";
+      if (subEl) subEl.textContent = `${nominalNote} · ${sellModeNote}`;
+
+      const circStr = m.unlocks.circulatingSupplyHype !== null
+        ? `${fmtInt(m.unlocks.circulatingSupplyHype)} HYPE`
+        : `<span class="pending-inline">${PENDING_TEXT}</span>`;
+      const ratioStr = m.unlocks.circulatingRatioPct !== null
+        ? fmtPct(m.unlocks.circulatingRatioPct, 2)
+        : `<span class="pending-inline">${PENDING_TEXT}</span>`;
+      const totalStr = m.unlocks.totalSupplyHype !== null
+        ? fmtCompact(m.unlocks.totalSupplyHype, "", " HYPE")
+        : `<span class="pending-inline">${PENDING_TEXT}</span>`;
+
+      supplyEl.innerHTML = `
+        <div class="supply-metric">
+          <span>当前实际流通币数 (Circulating Supply)</span>
+          <span class="mono">${circStr}</span>
+        </div>
+        <div class="supply-metric">
+          <span>占总供给比例（总供给 ${totalStr}）</span>
+          <span class="mono text-pos">${ratioStr}</span>
+        </div>
+      `;
+
+      if (m.unlocks.latestClaimRatePct !== null) {
+        badge.textContent = `最新实际领取率: ${fmtPct(m.unlocks.latestClaimRatePct, 1)}`;
+        badge.className = `pill mono ${m.unlocks.latestClaimRatePct >= 70 ? "neg" : m.unlocks.latestClaimRatePct >= 45 ? "warn" : "pos"}`;
+      } else {
+        badge.textContent = PENDING_TEXT;
+        badge.className = "pill warn mono";
+      }
+
+      if (!m.unlocks.available) {
+        contentEl.innerHTML = pendingHtml("近 6 个月解锁与抛压跟踪数据缺失，已安全降级。");
+        return;
+      }
+
+      contentEl.innerHTML = `
+        <div class="chart-box compact"><canvas id="unlockChart"></canvas></div>
+        <div id="unlockTableArea" style="margin-top:10px;"></div>
+      `;
+
+      if (typeof Chart !== "undefined") {
+        const ctx = document.getElementById("unlockChart").getContext("2d");
+        const opts = baseChartOptions((val) => fmtCompact(val, "", " HYPE"));
+        opts.scales.y.title = { display: true, text: "代币数量 (HYPE)", color: "#94a3b8", font: { size: 11 } };
+        const datasets = [];
+        if (!hideNominalUnlock) {
+          datasets.push({
+            label: "名义解锁 (Nominal)",
+            data: m.unlocks.rows.map((r) => r.nominalUnlockHype),
+            backgroundColor: "rgba(148, 163, 184, 0.35)",
+            borderColor: "#94a3b8",
+            borderWidth: 1,
+            borderRadius: 3
+          });
+        }
+        datasets.push({
+          label: "实际已领取 (Claimed)",
+          data: m.unlocks.rows.map((r) => r.claimedHype),
+          backgroundColor: "rgba(245, 158, 11, 0.72)",
+          borderRadius: 3
+        });
+        if (m.unlocks.hasIndependentSellData) {
+          datasets.push({
+            label: "估算市场抛压 (Est. Sell)",
+            data: m.unlocks.rows.map((r) => r.estimatedSellHype),
+            backgroundColor: "rgba(244, 63, 94, 0.78)",
+            borderRadius: 3
+          });
+        }
+        chartRegistry.unlockChart = new Chart(ctx, {
+          type: "bar",
+          data: {
+            labels: m.unlocks.rows.map((r) => r.month),
+            datasets
+          },
+          options: opts
+        });
+      }
+
+      const tableRows = m.unlocks.rows
+        .map((r) => {
+          const sellCellHtml = !m.unlocks.hasIndependentSellData
+            ? `<span class="text-muted">N/A（待接转出流）</span>`
+            : r.estimatedSellHype !== null
+              ? fmtCompact(r.estimatedSellHype)
+              : PENDING_TEXT;
+          return `
+          <tr>
+            <td class="mono">${escapeHtml(r.month)}</td>
+            <td class="num mono">${r.nominalUnlockHype !== null ? fmtCompact(r.nominalUnlockHype) : PENDING_TEXT}</td>
+            <td class="num mono">${r.claimedHype !== null ? fmtCompact(r.claimedHype) : PENDING_TEXT}</td>
+            <td class="num mono">${sellCellHtml}</td>
+            <td class="num mono ${r.claimedRatePct !== null && r.claimedRatePct >= 70 ? "text-neg" : ""}">${r.claimedRatePct !== null ? fmtPct(r.claimedRatePct, 1) : "—"}</td>
+          </tr>
+        `;
+        })
+        .join("");
+
+      document.getElementById("unlockTableArea").innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>月份</th>
+                <th class="num">名义解锁</th>
+                <th class="num">实际领取</th>
+                <th class="num">估算抛压</th>
+                <th class="num">实际领取率</th>
+              </tr>
+            </thead>
+            <tbody>${tableRows}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderModule6Revenue(m) {
+      const container = document.getElementById("revenueContent");
+      const revBadge = document.getElementById("revTotalBadge");
+      const convBadge = document.getElementById("revConvBadge");
+      destroyChart("revenueChart");
+
+      if (!m.revenue.available) {
+        revBadge.textContent = `30D 协议收入: ${PENDING_TEXT}`;
+        revBadge.className = "pill warn mono";
+        convBadge.textContent = `隐含回购转化率: ${PENDING_TEXT}`;
+        convBadge.className = "pill warn mono";
+        container.innerHTML = pendingHtml("协议手续费收入数据源为空或不可用，已安全降级展示（无除零/NaN 异常）。");
+        return;
+      }
+
+      revBadge.textContent = `30D 协议收入: ${fmtCompact(m.revenue.totalFeeUsd, "$")}`;
+      revBadge.className = "pill mono";
+      if (m.revenue.impliedConversionPct !== null) {
+        convBadge.textContent = `隐含回购转化率: ${fmtPct(m.revenue.impliedConversionPct, 1)}`;
+        convBadge.className = `pill mono ${m.revenue.impliedConversionPct >= 85 ? "pos" : "warn"}`;
+      } else {
+        convBadge.textContent = `隐含回购转化率: ${PENDING_TEXT}`;
+        convBadge.className = "pill warn mono";
+      }
+
+      container.innerHTML = `<div class="chart-box"><canvas id="revenueChart"></canvas></div>`;
+      if (typeof Chart === "undefined") {
+        container.innerHTML = pendingHtml("Chart.js 图表库未能加载。");
+        return;
+      }
+
+      const ctx = document.getElementById("revenueChart").getContext("2d");
+      const opts = baseChartOptions((val) => fmtCompact(val, "$"));
+      opts.scales.y.title = { display: true, text: "手续费收入 (USD)", color: "#94a3b8", font: { size: 11 } };
+      opts.scales.y1 = {
+        position: "right",
+        grid: { drawOnChartArea: false },
+        title: { display: true, text: "隐含回购转化率 (%)", color: "#818cf8", font: { size: 11 } },
+        ticks: { color: "#818cf8", font: { size: 11 }, callback: (v) => `${Number(v).toFixed(0)}%` }
+      };
+
+      chartRegistry.revenueChart = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: m.revenue.dates.map((d) => d.slice(5)),
+          datasets: [
+            {
+              type: "bar",
+              label: "每日协议手续费收入 (USD)",
+              data: m.revenue.feeUsdSeries,
+              backgroundColor: "rgba(56, 189, 248, 0.35)",
+              borderColor: "#38bdf8",
+              borderWidth: 1,
+              borderRadius: 3,
+              yAxisID: "y"
+            },
+            {
+              type: "line",
+              label: "隐含回购转化率 (%)",
+              data: m.revenue.conversionPctSeries,
+              borderColor: "#818cf8",
+              backgroundColor: "#818cf8",
+              borderWidth: 2,
+              pointRadius: 2,
+              tension: 0.25,
+              spanGaps: true,
+              yAxisID: "y1"
+            }
+          ]
+        },
+        options: opts
+      });
+    }
+
+    // Master Render Pipeline
+    let latestMetrics = null;
+
+    function renderDashboard(payload) {
+      DATA_PAYLOAD = payload;
+      latestMetrics = calcTokenomicsMetrics(DATA_PAYLOAD, {
+        sellThroughFactor: currentSellThroughFactor,
+        teamExtractionMode: currentTeamExtractionMode
+      });
+      renderHeaderAndMarket(latestMetrics);
+      renderModule1KPI(latestMetrics);
+      renderModule2Buybacks(latestMetrics);
+      renderModule3Etf(latestMetrics);
+      renderModule4Unstaking(latestMetrics);
+      renderModule5Unlocks(latestMetrics);
+      renderModule6Revenue(latestMetrics);
+      return latestMetrics;
+    }
+
+    // =========================================================================
+    // 5. LIVE PRODUCTION DATA ADAPTER (Zero Mock Mixing — Strict Degradation)
+    // =========================================================================
+    async function loadProductionLiveData(forceRefresh = false) {
+      const selector = document.getElementById("evalSelector");
+      if (forceRefresh) {
+        showToast("正在并发拉取全量生产数据（Hyperliquid / DefiLlama / CryptoETF / Hypurrscan）...");
+      }
+
+      // 1) Preferred path: Local production server (/api/live) with zero CORS issues
+      try {
+        const res = await fetch(forceRefresh ? "/api/live?refresh=1" : "/api/live");
+        if (res.ok) {
+          const json = await res.json();
+          if (json && json.meta) {
+            selector.value = "live";
+            renderDashboard(json);
+            if (forceRefresh) showToast(`生产实盘已刷新：${json.meta.asOf}`);
+            return true;
+          }
+        }
+      } catch (_) {
+        // Fall through to static live_data.json or direct browser CORS APIs
+      }
+
+      // 2) Static snapshot fallback (./live_data.json) when not forcing fresh pull
+      if (!forceRefresh) {
+        try {
+          const res = await fetch("live_data.json");
+          if (res.ok) {
+            const json = await res.json();
+            if (json && json.meta) {
+              selector.value = "live";
+              renderDashboard(json);
+              return true;
+            }
+          }
+        } catch (_) {
+          // Fall through
+        }
+      }
+
+      // 3) Standalone browser direct public API pull — NEVER mixes MOCK_DATA!
+      //    Any feed blocked by CORS/network stays strictly null -> Data Pending / Unavailable.
+      const cleanLivePayload = {
+        meta: {
+          asOf: new Date().toISOString(),
+          source: "",
+          currency: "USD",
+          totalSupplyHype: null,
+          circulatingSupplyHype: null
+        },
+        market: null,
+        buybacks30d: null,
+        etfFlows: null,
+        protocolRevenue30d: null,
+        unstaking: null,
+        unlocksMonthly6m: null
+      };
+      const updatedTags = [];
+
+      // 3a) Hyperliquid Public Node: Market + Supply + 1d Candles
+      const dailyPxMap = new Map();
+      try {
+        const [perpRes, candleRes] = await Promise.all([
+          fetch("https://api.hyperliquid.xyz/info", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ type: "metaAndAssetCtxs" })
+          }),
+          fetch("https://api.hyperliquid.xyz/info", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              type: "candleSnapshot",
+              req: { coin: "HYPE", interval: "1d", startTime: Date.now() - 35 * 86400000, endTime: Date.now() }
+            })
+          })
+        ]);
+        if (perpRes.ok) {
+          const json = await perpRes.json();
+          const idx = (json?.[0]?.universe || []).findIndex((u) => u.name === "HYPE");
+          const c = idx >= 0 ? json?.[1]?.[idx] : null;
+          if (c) {
+            const markPx = Number(c.markPx);
+            const prevDayPx = Number(c.prevDayPx);
+            const oiCoins = Number(c.openInterest);
+            const funding1h = Number(c.funding);
+            const dayNtlVlm = Number(c.dayNtlVlm);
+            cleanLivePayload.market = {
+              priceUsd: Number.isFinite(markPx) ? markPx : null,
+              priceChange24hPct:
+                Number.isFinite(markPx) && Number.isFinite(prevDayPx) && prevDayPx > 0
+                  ? ((markPx - prevDayPx) / prevDayPx) * 100
+                  : null,
+              openInterestUsd: Number.isFinite(oiCoins) && Number.isFinite(markPx) ? oiCoins * markPx : null,
+              fundingRate8hPct: Number.isFinite(funding1h) ? funding1h * 8 * 100 : null,
+              volume24hUsd: Number.isFinite(dayNtlVlm) ? dayNtlVlm : null
+            };
+            updatedTags.push("Hyperliquid Public Node");
+          }
+        }
+        if (candleRes.ok) {
+          const candles = await candleRes.json();
+          for (const k of candles || []) {
+            const dt = new Date(k.t).toISOString().slice(0, 10);
+            const px = (Number(k.h) + Number(k.l) + Number(k.c)) / 3;
+            if (Number.isFinite(px) && px > 0) dailyPxMap.set(dt, px);
+          }
+        }
+      } catch (_) {}
+
+      // 3b) DefiLlama Public Fees & Assistance Fund Buybacks
+      try {
+        const [feesRes, bbRes] = await Promise.all([
+          fetch("https://api.llama.fi/summary/fees/hyperliquid?dataType=dailyFees"),
+          fetch("https://api.llama.fi/summary/fees/hyperliquid?dataType=dailyHoldersRevenue")
+        ]);
+        if (feesRes.ok) {
+          const json = await feesRes.json();
+          const chart = Array.isArray(json?.totalDataChart) ? json.totalDataChart.slice(-30) : [];
+          if (chart.length > 0) {
+            cleanLivePayload.protocolRevenue30d = chart.map(([ts, val]) => ({
+              date: new Date(ts * 1000).toISOString().slice(0, 10),
+              feeRevenueUsd: Number.isFinite(Number(val)) ? Number(val) : null
+            }));
+            updatedTags.push("DefiLlama Fees");
+          }
+        }
+        if (bbRes.ok) {
+          const json = await bbRes.json();
+          const chart = Array.isArray(json?.totalDataChart) ? json.totalDataChart.slice(-30) : [];
+          if (chart.length > 0) {
+            const spot = cleanLivePayload.market?.priceUsd || null;
+            cleanLivePayload.buybacks30d = chart.map(([ts, val]) => {
+              const date = new Date(ts * 1000).toISOString().slice(0, 10);
+              const usdValue = Number.isFinite(Number(val)) ? Number(val) : null;
+              const px = dailyPxMap.get(date) || spot;
+              return {
+                date,
+                hypeAmount: usdValue !== null && px && px > 0 ? usdValue / px : null,
+                usdValue,
+                avgPriceUsd: px
+              };
+            });
+            updatedTags.push("DefiLlama Buybacks");
+          }
+        }
+      } catch (_) {}
+
+      if (updatedTags.length > 0) {
+        cleanLivePayload.meta.source = `DIRECT LIVE: ${updatedTags.join(" + ")}（受 CORS 限制源已严格降级）`;
+        selector.value = "live";
+        renderDashboard(cleanLivePayload);
+        showToast(`直连更新成功：${updatedTags.join(" + ")}（建议运行 server.py 获取全量 7 模块）`);
+        return true;
+      }
+
+      if (forceRefresh) {
+        showToast("无法连接生产数据源，继续展示当前快照");
+      }
+      return false;
+    }
+
+    // =========================================================================
+    // 6. EVENT BINDINGS & GLOBAL HOOKS FOR TESTING / AUTOMATION
+    // =========================================================================
+    function recomputeAndRenderTopKPIs() {
+      latestMetrics = calcTokenomicsMetrics(DATA_PAYLOAD, {
+        sellThroughFactor: currentSellThroughFactor,
+        teamExtractionMode: currentTeamExtractionMode
+      });
+      renderHeaderAndMarket(latestMetrics);
+      renderModule1KPI(latestMetrics);
+    }
+
+    document.querySelectorAll(".mode-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextMode = btn.dataset.mode === "claimed" ? "claimed" : "normative";
+        if (nextMode === currentTeamExtractionMode) return;
+        currentTeamExtractionMode = nextMode;
+        document.querySelectorAll(".mode-btn").forEach((b) => {
+          b.classList.toggle("active", b === btn);
+        });
+        recomputeAndRenderTopKPIs();
+      });
+    });
+
+    document.querySelectorAll(".scenario-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextFactor = Number(btn.dataset.factor);
+        if (!Number.isFinite(nextFactor) || nextFactor === currentSellThroughFactor) return;
+        currentSellThroughFactor = nextFactor;
+        document.querySelectorAll(".scenario-btn").forEach((b) => {
+          b.classList.toggle("active", b === btn);
+        });
+        recomputeAndRenderTopKPIs();
+      });
+    });
+
+    document.getElementById("btnToggleNominal").addEventListener("click", () => {
+      hideNominalUnlock = !hideNominalUnlock;
+      if (latestMetrics) renderModule5Unlocks(latestMetrics);
+    });
+
+    document.getElementById("btnUnitHype").addEventListener("click", () => {
+      if (currentBuybackUnit === "HYPE") return;
+      currentBuybackUnit = "HYPE";
+      document.getElementById("btnUnitHype").classList.add("active");
+      document.getElementById("btnUnitUsd").classList.remove("active");
+      if (latestMetrics) renderModule2Buybacks(latestMetrics);
+    });
+
+    document.getElementById("btnUnitUsd").addEventListener("click", () => {
+      if (currentBuybackUnit === "USD") return;
+      currentBuybackUnit = "USD";
+      document.getElementById("btnUnitUsd").classList.add("active");
+      document.getElementById("btnUnitHype").classList.remove("active");
+      if (latestMetrics) renderModule2Buybacks(latestMetrics);
+    });
+
+    document.getElementById("btnImportJson").addEventListener("click", () => {
+      document.getElementById("jsonFileInput").click();
+    });
+
+    document.getElementById("jsonFileInput").addEventListener("change", (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result));
+          renderDashboard(parsed);
+          showToast(`已载入本地 JSON：${file.name}`);
+        } catch (err) {
+          showToast(`JSON 解析失败：${err.message}`);
+        }
+      };
+      reader.readAsText(file);
+      ev.target.value = "";
+    });
+
+    document.getElementById("evalSelector").addEventListener("change", async (ev) => {
+      const val = ev.target.value;
+      if (val === "live") {
+        const ok = await loadProductionLiveData(false);
+        if (!ok) {
+          ev.target.value = "mock";
+          renderDashboard(MOCK_DATA);
+          showToast("未检测到本地实盘服务或 live_data.json，已回退内置 MOCK_DATA");
+        }
+        return;
+      }
+      if (val === "mock") {
+        renderDashboard(MOCK_DATA);
+        showToast("已切回内置 MOCK_DATA（演示数据）");
+        return;
+      }
+      try {
+        const res = await fetch(val);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        renderDashboard(json);
+        showToast(`已载入回归样本：${val}`);
+      } catch (_) {
+        showToast("file:// 模式下无法 fetch 本地 JSON，请点击“导入本地 JSON”选择 evals 文件");
+        ev.target.value = "mock";
+      }
+    });
+
+    document.getElementById("btnFetchLive").addEventListener("click", () => loadProductionLiveData(true));
+
+    // Expose pure calculator & loader on window for QA / Playwright / DevTools verification
+    window.calcTokenomicsMetrics = calcTokenomicsMetrics;
+    window.loadHypeData = renderDashboard;
+    window.getLatestHypeMetrics = () => latestMetrics;
+
+    // Initial Boot: Prefer real production snapshot (/api/live or live_data.json); offline fallback to MOCK_DATA
+    (async () => {
+      const loadedLive = await loadProductionLiveData(false);
+      if (!loadedLive) {
+        document.getElementById("evalSelector").value = "mock";
+        renderDashboard(MOCK_DATA);
+      }
+    })();
+  </script>
+</body>
+</html>
