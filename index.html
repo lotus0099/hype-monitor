@@ -241,7 +241,7 @@
     /* Module 1: KPI Overview */
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 14px;
     }
 
@@ -387,6 +387,73 @@
       border: 1px solid rgba(244, 63, 94, 0.45);
       color: #fda4af;
       vertical-align: middle;
+    }
+
+    .disp-bar {
+      display: flex;
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: rgba(148, 163, 184, 0.14);
+      gap: 1px;
+    }
+
+    .disp-seg.sold { background: #f43f5e; }
+    .disp-seg.transfer { background: #f59e0b; }
+    .disp-seg.restaked { background: #10b981; }
+    .disp-seg.holding { background: #64748b; }
+
+    .disp-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 7px;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .disp-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+
+    .watch-mini-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border-subtle);
+      font-size: 11.5px;
+    }
+
+    .watch-mini-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      background: rgba(148, 163, 184, 0.05);
+    }
+
+    .watch-mini-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .watch-mini-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      color: var(--text-secondary);
     }
 
     .kpi-secondary {
@@ -1002,49 +1069,29 @@
         </div>
       </article>
 
-      <!-- KPI 2: 30D True Supply-Demand Net Ledger -->
+      <!-- KPI 2: Post-Unlock Realized Sell-Through Monitor (Past 72h On-Chain Verification) -->
       <article class="card">
         <div class="card-header">
           <div>
-            <div class="card-title">30D 真实供需净账本</div>
-            <div class="card-subtitle" id="kpiLedgerSub">含 PoS 质押增发与团队提取/解锁的真实净通缩核算</div>
+            <div class="card-title">近 72h 已到期大户：真卖了还是拿着？</div>
+            <div class="card-subtitle" id="kpiPostUnlockSub">Hyperliquid 官方节点实测去向（≥1万 HYPE 大户）</div>
           </div>
-          <span class="pill" id="kpiNetBadge">—</span>
+          <span class="pill mono" id="kpiPostSellRateBadge">—</span>
         </div>
 
-        <div class="ledger-list mono" id="kpiLedgerRows"></div>
-
-        <div class="kpi-meta mono" id="kpiLedgerFooter"></div>
-      </article>
-
-      <!-- KPI 3: Supply-Demand Risk & Forward Radar (Integrated 7D Overhang + 4-Factor Alert) -->
-      <article class="card">
-        <div class="alert-header-row">
-          <div>
-            <div class="card-title">供需风险与前瞻雷达</div>
-            <div class="card-subtitle" id="alertSummaryText">—</div>
+        <div class="kpi-hero-row">
+          <div class="kpi-hero-block">
+            <span class="kpi-hero-label">实测盘内抛压（已卖 + 挂卖）</span>
+            <div class="kpi-primary mono" id="kpiPostSoldMain">—</div>
           </div>
-          <div class="status-light NORMAL" id="alertLight">
-            <span class="status-dot"></span>
-            <span id="alertLevelLabel">—</span>
+          <div class="kpi-hero-block" style="text-align:right;">
+            <span class="kpi-hero-label" id="kpiPostTrackedLabel">72h 大户到期总量</span>
+            <div class="kpi-7d-val mono" id="kpiPostTrackedTotal">—</div>
           </div>
         </div>
 
-        <div class="overhang-mini">
-          <div class="overhang-mini-top">
-            <span style="font-size:11.5px; font-weight:600; color:var(--text-secondary);">7D 前瞻悬顶队列</span>
-            <div class="seg-toggle" role="group" aria-label="假设卖出系数">
-              <button class="seg-btn xs scenario-btn" data-factor="0.3" type="button">30% 谨慎</button>
-              <button class="seg-btn xs scenario-btn active" data-factor="0.5" type="button">50% 中性</button>
-              <button class="seg-btn xs scenario-btn" data-factor="1" type="button">100% 极端</button>
-            </div>
-          </div>
-          <div class="overhang-mini-val mono" id="kpiOverhangMain">—</div>
-          <div class="overhang-mini-sub mono" id="kpiOverhangSub">—</div>
-        </div>
-
-        <div class="factor-list" id="alertFactorList"></div>
-        <div class="kpi-meta" id="alertScoreMeta"></div>
+        <div id="kpiPostDispBarWrap"></div>
+        <div class="watch-mini-list mono" id="kpiPostMiniList"></div>
       </article>
     </section>
 
@@ -1737,6 +1784,30 @@
               statusText: typeof p.statusText === "string" ? p.statusText : "静卧现货"
             };
           });
+      }
+
+      const rawPostSummary =
+        rawUnstake && rawUnstake.postUnlockSummary72h && typeof rawUnstake.postUnlockSummary72h === "object"
+          ? rawUnstake.postUnlockSummary72h
+          : null;
+      if (rawPostSummary && isFiniteNum(rawPostSummary.trackedUnlockedHype)) {
+        unstaking.postUnlockSummary72h = {
+          windowHours: isFiniteNum(rawPostSummary.windowHours) ? rawPostSummary.windowHours : 72,
+          minWhaleHype: isFiniteNum(rawPostSummary.minWhaleHype) ? rawPostSummary.minWhaleHype : 10000,
+          totalExpiredAllHype: isFiniteNum(rawPostSummary.totalExpiredAllHype) ? rawPostSummary.totalExpiredAllHype : null,
+          totalExpiredAllAddrs: isFiniteNum(rawPostSummary.totalExpiredAllAddrs) ? rawPostSummary.totalExpiredAllAddrs : null,
+          trackedWhaleCount: isFiniteNum(rawPostSummary.trackedWhaleCount) ? rawPostSummary.trackedWhaleCount : 0,
+          verifiedWhaleCount: isFiniteNum(rawPostSummary.verifiedWhaleCount) ? rawPostSummary.verifiedWhaleCount : 0,
+          trackedUnlockedHype: rawPostSummary.trackedUnlockedHype,
+          soldSpotHype: isFiniteNum(rawPostSummary.soldSpotHype) ? rawPostSummary.soldSpotHype : 0,
+          activeSellOrderHype: isFiniteNum(rawPostSummary.activeSellOrderHype) ? rawPostSummary.activeSellOrderHype : 0,
+          transferredOrBridgedHype: isFiniteNum(rawPostSummary.transferredOrBridgedHype) ? rawPostSummary.transferredOrBridgedHype : 0,
+          restakedHype: isFiniteNum(rawPostSummary.restakedHype) ? rawPostSummary.restakedHype : 0,
+          holdingSpotHype: isFiniteNum(rawPostSummary.holdingSpotHype) ? rawPostSummary.holdingSpotHype : 0,
+          realizedSellRatePct: isFiniteNum(rawPostSummary.realizedSellRatePct) ? rawPostSummary.realizedSellRatePct : null
+        };
+      } else {
+        unstaking.postUnlockSummary72h = null;
       }
 
       if (!unstaking.scheduleAvailable) {
@@ -2592,121 +2663,157 @@
       }
 
       // -----------------------------------------------------------------------
-      // KPI 2: 30D True Supply-Demand Net Ledger (6-Row Aligned Accounting Table)
+      // KPI 2 (Right Card): Past 72h Expired Whales — Realized On-Chain Sell-Through
       // -----------------------------------------------------------------------
-      const rf = m.realizedFlow30d;
-      const netBadge = document.getElementById("kpiNetBadge");
-      const ledgerRowsEl = document.getElementById("kpiLedgerRows");
-      const ledgerFooterEl = document.getElementById("kpiLedgerFooter");
-      const ledgerSubEl = document.getElementById("kpiLedgerSub");
+      const postSubEl = document.getElementById("kpiPostUnlockSub");
+      const postRateBadge = document.getElementById("kpiPostSellRateBadge");
+      const postSoldEl = document.getElementById("kpiPostSoldMain");
+      const postTrackedLabelEl = document.getElementById("kpiPostTrackedLabel");
+      const postTrackedEl = document.getElementById("kpiPostTrackedTotal");
+      const postBarWrap = document.getElementById("kpiPostDispBarWrap");
+      const postMiniList = document.getElementById("kpiPostMiniList");
 
-      if (rf.totalRealizedNetHype !== null) {
-        netBadge.textContent = rf.totalRealizedNetHype >= 0 ? "净通缩" : "净通胀";
-        netBadge.className = `pill ${rf.totalRealizedNetHype >= 0 ? "pos" : "neg"}`;
+      const ps = m.unstaking.postUnlockSummary72h;
+      const pw = Array.isArray(m.unstaking.postUnlockWatch) ? m.unstaking.postUnlockWatch : [];
+
+      if (!ps) {
+        if (postSubEl) postSubEl.textContent = "Hyperliquid 官方节点实测去向（≥1万 HYPE 大户）";
+        if (postRateBadge) {
+          postRateBadge.textContent = PENDING_TEXT;
+          postRateBadge.className = "pill warn mono";
+        }
+        if (postSoldEl) {
+          postSoldEl.innerHTML = `<span class="pending-inline">${PENDING_TEXT}</span>`;
+          postSoldEl.className = "kpi-primary mono";
+        }
+        if (postTrackedEl) {
+          postTrackedEl.innerHTML = `<span class="pending-inline">${PENDING_TEXT}</span>`;
+        }
+        if (postBarWrap) {
+          postBarWrap.innerHTML = `<div class="pending-inline" style="padding:8px 0;">近 72h 到期大户链上实测数据缺失（静待实盘快照）</div>`;
+        }
+        if (postMiniList) postMiniList.innerHTML = "";
       } else {
-        netBadge.textContent = "待补全";
-        netBadge.className = "pill warn";
+        const totalAll = ps.totalExpiredAllHype;
+        const covPct =
+          totalAll && totalAll > 0 && ps.trackedUnlockedHype > 0
+            ? Math.min(100, (ps.trackedUnlockedHype / totalAll) * 100)
+            : null;
+        if (postSubEl) {
+          const allTxt =
+            totalAll !== null && ps.totalExpiredAllAddrs !== null
+              ? `72h 全网到期 ${fmtWan(totalAll)}（${ps.totalExpiredAllAddrs} 地址）`
+              : "72h 到期大户链上实测";
+          const covTxt = covPct !== null ? ` · 已追踪 ${ps.verifiedWhaleCount}/${ps.trackedWhaleCount} 大户（覆盖 ${covPct.toFixed(0)}%）` : "";
+          postSubEl.textContent = `${allTxt}${covTxt}`;
+        }
+
+        const sellTotal = ps.soldSpotHype + ps.activeSellOrderHype;
+        const sellRate = ps.realizedSellRatePct;
+        const sellUsd = m.market.priceUsd !== null ? sellTotal * m.market.priceUsd : null;
+
+        if (postRateBadge) {
+          if (ps.trackedWhaleCount === 0) {
+            postRateBadge.textContent = "无 ≥1万 大户到期";
+            postRateBadge.className = "pill pos mono";
+          } else if (sellRate !== null) {
+            postRateBadge.textContent = `实测抛压率 ${sellRate.toFixed(1)}%`;
+            postRateBadge.className = `pill mono ${sellRate >= 40 ? "neg" : sellRate >= 15 ? "warn" : "pos"}`;
+          } else {
+            postRateBadge.textContent = PENDING_TEXT;
+            postRateBadge.className = "pill warn mono";
+          }
+        }
+
+        if (postSoldEl) {
+          const usdSub = sellUsd !== null && sellTotal > 0 ? `<span class="kpi-hero-sub">${fmtCompact(sellUsd, "$")}</span>` : "";
+          const soldCls = sellRate === null ? "" : sellRate >= 40 ? "text-neg" : sellRate >= 15 ? "text-warn" : "text-pos";
+          postSoldEl.innerHTML = `${fmtWan(sellTotal)} HYPE${usdSub}`;
+          postSoldEl.className = `kpi-primary mono ${soldCls}`;
+        }
+
+        if (postTrackedLabelEl) {
+          postTrackedLabelEl.textContent = `72h 大户到期 (${ps.verifiedWhaleCount} 地址)`;
+        }
+        if (postTrackedEl) {
+          postTrackedEl.textContent = `${fmtWan(ps.trackedUnlockedHype)} HYPE`;
+        }
+
+        const denom = ps.trackedUnlockedHype > 0 ? ps.trackedUnlockedHype : 0;
+        const soldPct = denom > 0 ? (sellTotal / denom) * 100 : 0;
+        const transferPct = denom > 0 ? (ps.transferredOrBridgedHype / denom) * 100 : 0;
+        const restakePct = denom > 0 ? (ps.restakedHype / denom) * 100 : 0;
+        const holdingPct = denom > 0 ? Math.max(0, 100 - soldPct - transferPct - restakePct) : 0;
+
+        if (postBarWrap) {
+          if (denom > 0) {
+            postBarWrap.innerHTML = `
+              <div class="disp-bar">
+                ${soldPct > 0 ? `<div class="disp-seg sold" style="width:${soldPct.toFixed(1)}%;" title="已卖/挂卖 ${fmtWan(sellTotal)} (${soldPct.toFixed(1)}%)"></div>` : ""}
+                ${transferPct > 0 ? `<div class="disp-seg transfer" style="width:${transferPct.toFixed(1)}%;" title="转出/跨桥 ${fmtWan(ps.transferredOrBridgedHype)} (${transferPct.toFixed(1)}%)"></div>` : ""}
+                ${restakePct > 0 ? `<div class="disp-seg restaked" style="width:${restakePct.toFixed(1)}%;" title="回流质押 ${fmtWan(ps.restakedHype)} (${restakePct.toFixed(1)}%)"></div>` : ""}
+                ${holdingPct > 0 ? `<div class="disp-seg holding" style="width:${holdingPct.toFixed(1)}%;" title="静卧现货 ${fmtWan(ps.holdingSpotHype)} (${holdingPct.toFixed(1)}%)"></div>` : ""}
+              </div>
+              <div class="disp-legend mono">
+                <span><span class="disp-dot" style="background:#f43f5e;"></span>已卖/挂卖 <strong class="${sellTotal > 0 ? "text-neg" : ""}">${fmtWan(sellTotal)}</strong></span>
+                <span><span class="disp-dot" style="background:#f59e0b;"></span>转出/跨桥 <strong>${fmtWan(ps.transferredOrBridgedHype)}</strong></span>
+                <span><span class="disp-dot" style="background:#10b981;"></span>回流质押 <strong class="${ps.restakedHype > 0 ? "text-pos" : ""}">${fmtWan(ps.restakedHype)}</strong></span>
+                <span><span class="disp-dot" style="background:#64748b;"></span>静卧现货 <strong>${fmtWan(ps.holdingSpotHype)}</strong></span>
+              </div>
+            `;
+          } else {
+            postBarWrap.innerHTML = `<div style="font-size:12px; color:var(--text-secondary); padding:6px 0;">近 72h 无 ≥1万 HYPE 大户冷却到期。</div>`;
+          }
+        }
+
+        if (postMiniList) {
+          if (pw.length === 0) {
+            postMiniList.innerHTML = `<div style="color:var(--text-muted);">暂无大户到期明细</div>`;
+          } else {
+            postMiniList.innerHTML = pw
+              .slice(0, 4)
+              .map((p) => {
+                const pillCls =
+                  p.status === "PATH_A_SELLING"
+                    ? "neg"
+                    : p.status === "PATH_B_OTC"
+                      ? "warn"
+                      : p.status === "RESTAKED"
+                        ? "pos"
+                        : "";
+                let actTxt = "";
+                if (p.soldSpotHype > 0) {
+                  actTxt = `已卖 ${fmtWan(p.soldSpotHype)}${p.soldAvgPriceUsd ? ` @$${p.soldAvgPriceUsd.toFixed(1)}` : ""}`;
+                } else if (p.spotHoldHype > 0) {
+                  actTxt = `挂卖 ${fmtWan(p.spotHoldHype)}`;
+                } else if (p.bridgeOutHype > 0) {
+                  actTxt = `跨桥 ${fmtWan(p.bridgeOutHype)}`;
+                } else if (p.transferredOutHype > 0) {
+                  actTxt = `转出 ${fmtWan(p.transferredOutHype)}`;
+                } else if (p.restakedHype > 0) {
+                  actTxt = `再质押 ${fmtWan(p.restakedHype)}`;
+                } else if (p.spotBalanceHype !== null) {
+                  actTxt = `余额 ${fmtWan(p.spotBalanceHype)} · 卖0`;
+                } else {
+                  actTxt = "查询异常";
+                }
+                return `
+                  <div class="watch-mini-row" title="${escapeHtml(p.address)} · 到期 ${escapeHtml(p.unlockTimestamp || "")}">
+                    <div class="watch-mini-left">
+                      <span>${escapeHtml(p.shortAddress)}</span>
+                      <span class="pill ${pillCls}" style="font-size:10px; padding:1px 6px;">${escapeHtml(p.statusText)}</span>
+                    </div>
+                    <div class="watch-mini-right">
+                      <span>到期 ${fmtWan(p.unlockedHype)}</span>
+                      <span style="color:var(--text-primary);">${escapeHtml(actTxt)}</span>
+                    </div>
+                  </div>
+                `;
+              })
+              .join("");
+          }
+        }
       }
-
-      const modeTag = rf.teamExtractionMode === "normative" ? "常态 1.00万/日" : "链上实测";
-      const posTag = rf.posSourceMode === "fallback" ? "兜底 2.76万/日" : "动态 PoS";
-      const endoCovTxt =
-        rf.endogenousCoverageMultiple !== null
-          ? `内生覆盖 ${rf.endogenousCoverageMultiple.toFixed(2)}x`
-          : `内生覆盖 ${PENDING_TEXT}`;
-      const totalMtmTxt =
-        rf.totalRealizedNetUsdMtm !== null
-          ? `MtM ${fmtCompact(rf.totalRealizedNetUsdMtm, "$", "", true)}`
-          : `MtM ${PENDING_TEXT}`;
-
-      ledgerSubEl.textContent =
-        rf.missingSources.length > 0
-          ? `不含缺失项：${rf.missingSources.join("、")}（统一按现价 MtM 折算）`
-          : `按现价 ${m.market.priceUsd !== null ? `$${m.market.priceUsd.toFixed(2)}` : PENDING_TEXT} MtM 统一折算`;
-      ledgerSubEl.className = `card-subtitle ${rf.missingSources.length > 0 ? "text-warn" : ""}`;
-
-      ledgerRowsEl.innerHTML = `
-        <div class="ledger-row">
-          <span class="lbl">+ 回购销毁</span>
-          <span class="val text-pos">${rf.buyback30dHype !== null ? fmtCompact(rf.buyback30dHype, "+", " HYPE") : PENDING_TEXT}</span>
-        </div>
-        <div class="ledger-row">
-          <span class="lbl">− PoS 增发 <span class="tag-mini">(${escapeHtml(posTag)})</span></span>
-          <span class="val text-neg">−${fmtCompact(rf.posEmission30dHype, "", " HYPE")}</span>
-        </div>
-        <div class="ledger-row">
-          <span class="lbl">− 实际解锁/提取 <span class="tag-mini">(${escapeHtml(modeTag)})</span></span>
-          <span class="val text-neg">${rf.teamExtraction30dHype !== null ? `−${fmtCompact(rf.teamExtraction30dHype, "", " HYPE")}` : PENDING_TEXT}</span>
-        </div>
-        <div class="ledger-row subtotal">
-          <span class="lbl">= 协议内生净额 <span class="tag-mini">(${endoCovTxt})</span></span>
-          <span class="val ${rf.protocolNetHype === null ? "" : rf.protocolNetHype >= 0 ? "text-pos" : "text-neg"}">${rf.protocolNetHype !== null ? fmtCompact(rf.protocolNetHype, "", " HYPE", true) : PENDING_TEXT}</span>
-        </div>
-        <div class="ledger-row">
-          <span class="lbl">+ ETF 净流入</span>
-          <span class="val ${rf.etfNetFlow30dHype === null ? "text-warn" : rf.etfNetFlow30dHype >= 0 ? "text-pos" : "text-neg"}">${rf.etfNetFlow30dHype !== null ? fmtCompact(rf.etfNetFlow30dHype, "", " HYPE", true) : PENDING_TEXT}</span>
-        </div>
-        <div class="ledger-row total">
-          <span class="lbl">= 全口径总净额 <span class="tag-mini">(${totalMtmTxt})</span></span>
-          <span class="val ${rf.totalRealizedNetHype === null ? "" : rf.totalRealizedNetHype >= 0 ? "text-pos" : "text-neg"}">${rf.totalRealizedNetHype !== null ? fmtCompact(rf.totalRealizedNetHype, "", " HYPE", true) : PENDING_TEXT}</span>
-        </div>
-      `;
-
-      const histRef =
-        rf.buyback30dHistoricalUsd !== null && rf.buyback30dHistoricalAvgPriceUsd !== null
-          ? `回购历史实耗 ${fmtCompact(rf.buyback30dHistoricalUsd, "$")} · 均价 $${rf.buyback30dHistoricalAvgPriceUsd.toFixed(2)}`
-          : `回购历史实耗 ${PENDING_TEXT}`;
-      ledgerFooterEl.innerHTML = `<span>${histRef}</span>`;
-
-      // -----------------------------------------------------------------------
-      // KPI 3: Supply-Demand Risk & Forward Radar (Integrated 7D Overhang + Unified Alert)
-      // -----------------------------------------------------------------------
-      const fo = m.forwardOverhang7d;
-      const overhangMainEl = document.getElementById("kpiOverhangMain");
-      const overhangSubEl = document.getElementById("kpiOverhangSub");
-
-      if (fo.effectiveOverhangHype !== null) {
-        const absorbTxt =
-          fo.daysToAbsorb !== null ? `约 ${fo.daysToAbsorb.toFixed(1)} 天消化` : `消化天数 ${PENDING_TEXT}`;
-        const absorbCls =
-          fo.daysToAbsorb === null ? "" : fo.daysToAbsorb >= 30 ? "text-neg" : fo.daysToAbsorb >= 10 ? "text-warn" : "text-pos";
-        overhangMainEl.innerHTML = `有效悬顶 ${fmtCompact(fo.effectiveOverhangHype, "", " HYPE")}（MtM ${fo.effectiveOverhangUsdMtm !== null ? fmtCompact(fo.effectiveOverhangUsdMtm, "$") : PENDING_TEXT}）· <span class="${absorbCls}">${absorbTxt}</span>`;
-        const speedNote =
-          fo.buybackSpeedSource === "recent7d"
-            ? `近7D日均 ${fmtWan(fo.dailyBuybackSpeedHype)}/日`
-            : fo.buybackSpeedSource === "fallback30d"
-              ? `回退30D日均 ${fmtWan(fo.dailyBuybackSpeedHype)}/日`
-              : `回购速度 ${PENDING_TEXT}`;
-        overhangSubEl.innerHTML = `情景假设系数，非实测值 · 名义 ${fmtCompact(fo.nominalOverhangHype)}<br>${escapeHtml(fo.windowRule)} · ${speedNote}`;
-      } else {
-        overhangMainEl.innerHTML = `<span class="pending-inline">${PENDING_TEXT}</span>`;
-        overhangSubEl.textContent = `未来 7D 悬顶队列缺失（${fo.windowRule}）`;
-      }
-
-      const alert = m.alert;
-      const light = document.getElementById("alertLight");
-      light.className = `status-light ${alert.level}`;
-      document.getElementById("alertLevelLabel").textContent = alert.label;
-      document.getElementById("alertSummaryText").textContent = alert.summary;
-
-      const factorHtml = alert.factors
-        .map((f) => {
-          const scoreTxt = f.available ? `${f.score}/${f.maxWeight}` : "N/A";
-          return `
-            <div class="factor-chip ${f.status}" title="${escapeHtml(f.detail)}">
-              <span>${escapeHtml(f.name)}</span>
-              <span class="mono">${scoreTxt}</span>
-            </div>
-          `;
-        })
-        .join("");
-      document.getElementById("alertFactorList").innerHTML = factorHtml;
-
-      document.getElementById("alertScoreMeta").innerHTML = `
-        <span class="mono">得分 ${alert.rawScore}/${alert.availableWeightSum} (0-19绿/20-49黄/≥50红)</span>
-        <span>·</span>
-        <span class="mono ${alert.confidencePct < 100 ? "text-warn" : ""}">置信度 ${alert.confidencePct}%</span>
-      `;
     }
 
     function renderModule2Buybacks(m) {
@@ -3083,7 +3190,7 @@
           <div style="margin-top:12px;">
             <div style="font-size:12px; font-weight:650; color:var(--text-primary); margin-bottom:6px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
               <span>已到期大额巨鲸去向监控（近 72h · 路径 A/B/C 自动追踪）</span>
-              <span class="mono" style="font-size:10.5px; color:var(--text-muted);">≥50K HYPE</span>
+              <span class="mono" style="font-size:10.5px; color:var(--text-muted);">≥10K HYPE</span>
             </div>
             <div class="table-wrap">
               <table>

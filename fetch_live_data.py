@@ -39,6 +39,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 HYPE_TOKEN_ID = "0x0d01dc56dcaaca66ad901c959b4011ec"
+HYPEREVM_BRIDGE_ADDR = "0x2222222222222222222222222222222222222222"
+DEFAULT_HYPE_SPOT_PAIRS = {"@107", "@207", "@232", "@255", "HYPE"}
 # Hyperliquid Core Contributors allocation: 238,000,000 HYPE over 24 monthly vesting windows (~9.9167M/mo ceiling)
 CORE_CONTRIB_NOMINAL_MONTHLY_HYPE = 9916667
 
@@ -276,6 +278,275 @@ def fetch_cryptoetf_hype():
     except Exception:
         holdings_json = None
     return flows_json, holdings_json
+
+
+def fetch_hype_spot_pairs():
+    try:
+        raw = http_request("https://api.hyperliquid.xyz/info", {"type": "spotMeta"}, timeout=10, retries=1)
+        sm = json.loads(raw)
+        hype_tokens = [t for t in (sm.get("tokens") or []) if t.get("name") == "HYPE"]
+        if not hype_tokens:
+            return set(DEFAULT_HYPE_SPOT_PAIRS)
+        hype_idx = hype_tokens[0].get("index")
+        pairs = {u["name"] for u in (sm.get("universe") or []) if hype_idx in (u.get("tokens") or []) and u.get("name")}
+        return pairs | {"HYPE"} if pairs else set(DEFAULT_HYPE_SPOT_PAIRS)
+    except Exception:
+        return set(DEFAULT_HYPE_SPOT_PAIRS)
+
+
+def _inspect_single_post_unlock_whale(entry, hype_pairs, aliases):
+    addr = entry["user"]
+    addr_lower = addr.lower()
+    unlocked_hype = round(entry["amt"], 2)
+    min_ms = int(entry["min_t"])
+    max_ms = int(entry["max_t"])
+    unlock_iso = datetime.datetime.fromtimestamp(max_ms / 1000, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    label = (
+        CUSTOM_ENTITY_LABELS.get(addr_lower)
+        or aliases.get(addr)
+        or aliases.get(addr_lower)
+        or "On-Chain Staker"
+    )
+
+    try:
+        spot_raw = http_request(
+            "https://api.hyperliquid.xyz/info",
+            {"type": "spotClearinghouseState", "user": addr},
+            timeout=10,
+            retries=1,
+        )
+        orders_raw = http_request(
+            "https://api.hyperliquid.xyz/info",
+            {"type": "openOrders", "user": addr},
+            timeout=10,
+            retries=1,
+        )
+        fills_raw = http_request(
+            "https://api.hyperliquid.xyz/info",
+            {"type": "userFillsByTime", "user": addr, "startTime": max(0, min_ms - 60_000)},
+            timeout=10,
+            retries=1,
+        )
+        ledger_raw = http_request(
+            "https://api.hyperliquid.xyz/info",
+            {"type": "userNonFundingLedgerUpdates", "user": addr, "startTime": max(0, min_ms - 60_000)},
+            timeout=10,
+            retries=1,
+        )
+    except Exception as exc:
+        return {
+            "address": addr,
+            "label": str(label),
+            "unlockedHype": unlocked_hype,
+            "unlockTimestamp": unlock_iso,
+            "spotBalanceHype": None,
+            "spotHoldHype": 0.0,
+            "soldSpotHype": 0.0,
+            "soldAvgPriceUsd": None,
+            "activeTwapCount": 0,
+            "transferredOutHype": 0.0,
+            "transferDest": None,
+            "bridgeOutHype": 0.0,
+            "restakedHype": 0.0,
+            "perpShortHype": 0.0,
+            "status": "UNKNOWN",
+            "statusText": "链上查询失败",
+            "error": str(exc),
+        }
+
+    spot = json.loads(spot_raw)
+    orders = json.loads(orders_raw)
+    fills = json.loads(fills_raw)
+    ledger = json.loads(ledger_raw)
+
+    spot_bal = 0.0
+    spot_hold_bal = 0.0
+    for b in (spot.get("balances") or []):
+        if b.get("coin") == "HYPE":
+            spot_bal = safe_float(b.get("total")) or 0.0
+            spot_hold_bal = safe_float(b.get("hold")) or 0.0
+            break
+
+    open_sell_hype = 0.0
+    for o in (orders if isinstance(orders, list) else []):
+        if not isinstance(o, dict):
+            continue
+        if o.get("coin") in hype_pairs and o.get("side") == "A":
+            open_sell_hype += safe_float(o.get("sz")) or 0.0
+    spot_hold_hype = round(max(open_sell_hype, spot_hold_bal if open_sell_hype > 0 else 0.0), 2)
+
+    sold_hype = 0.0
+    sold_ntl = 0.0
+    for f in (fills if isinstance(fills, list) else []):
+        if not isinstance(f, dict):
+            continue
+        if f.get("coin") in hype_pairs and f.get("side") == "A":
+            sz = safe_float(f.get("sz")) or 0.0
+            px = safe_float(f.get("px")) or 0.0
+            if sz > 0:
+                sold_hype += sz
+                if px > 0:
+                    sold_ntl += sz * px
+    sold_avg_px = round(sold_ntl / sold_hype, 4) if sold_hype > 0 and sold_ntl > 0 else None
+
+    transferred_out = 0.0
+    transfer_dest = None
+    bridge_out = 0.0
+    restaked = 0.0
+    for ev in (ledger if isinstance(ledger, list) else []):
+        if not isinstance(ev, dict):
+            continue
+        delta = ev.get("delta") or {}
+        dtype = delta.get("type")
+        if dtype == "spotTransfer" and delta.get("token") == "HYPE":
+            amt = safe_float(delta.get("amount")) or 0.0
+            sender = str(delta.get("user", "")).lower()
+            dest = str(delta.get("destination", ""))
+            if sender == addr_lower and amt > 0:
+                if dest.lower() == HYPEREVM_BRIDGE_ADDR:
+                    bridge_out += amt
+                else:
+                    transferred_out += amt
+                    if not transfer_dest and dest:
+                        transfer_dest = dest
+        elif dtype == "cStakingTransfer" and delta.get("token") == "HYPE" and delta.get("isDeposit") is True:
+            amt = safe_float(delta.get("amount")) or 0.0
+            if amt > 0:
+                restaked += amt
+
+    # Classify primary on-chain path
+    sell_pressure = sold_hype + spot_hold_hype
+    transfer_total = transferred_out + bridge_out
+    threshold = max(1000.0, unlocked_hype * 0.08)
+
+    if sell_pressure >= threshold:
+        status = "PATH_A_SELLING"
+        status_text = "盘内已卖" if sold_hype >= spot_hold_hype else "挂单抛售"
+    elif transfer_total >= threshold:
+        status = "PATH_B_OTC"
+        status_text = "跨桥 EVM" if bridge_out > transferred_out else "链上转出"
+    elif restaked >= threshold:
+        status = "RESTAKED"
+        status_text = "回流质押"
+    else:
+        status = "HOLDING"
+        status_text = "静卧现货"
+
+    return {
+        "address": addr,
+        "label": str(label),
+        "unlockedHype": unlocked_hype,
+        "unlockTimestamp": unlock_iso,
+        "spotBalanceHype": round(spot_bal, 2),
+        "spotHoldHype": round(spot_hold_hype, 2),
+        "soldSpotHype": round(sold_hype, 2),
+        "soldAvgPriceUsd": sold_avg_px,
+        "activeTwapCount": 0,
+        "transferredOutHype": round(transferred_out, 2),
+        "transferDest": transfer_dest,
+        "bridgeOutHype": round(bridge_out, 2),
+        "restakedHype": round(restaked, 2),
+        "perpShortHype": 0.0,
+        "status": status,
+        "statusText": status_text,
+    }
+
+
+def build_post_unlock_watch(queue, aliases, now_ms):
+    cutoff_past_ms = now_ms - 72 * 3600 * 1000
+    expired_72h = [
+        item
+        for item in queue
+        if isinstance(item, dict)
+        and safe_float(item.get("time")) is not None
+        and cutoff_past_ms <= int(item["time"]) <= now_ms
+        and safe_float(item.get("wei")) is not None
+        and item["wei"] > 0
+    ]
+
+    by_user = {}
+    for item in expired_72h:
+        addr = str(item.get("user", "Unknown"))
+        key = addr.lower()
+        amt = item["wei"] / 1e8
+        ts = int(item["time"])
+        if key not in by_user:
+            by_user[key] = {"user": addr, "amt": 0.0, "min_t": ts, "max_t": ts}
+        by_user[key]["amt"] += amt
+        by_user[key]["min_t"] = min(by_user[key]["min_t"], ts)
+        by_user[key]["max_t"] = max(by_user[key]["max_t"], ts)
+
+    total_expired_all = round(sum(v["amt"] for v in by_user.values()), 2)
+    total_expired_addrs = len(by_user)
+
+    # Track all whales >= 10,000 HYPE (up to top 8 by unlocked volume)
+    targets = sorted([v for v in by_user.values() if v["amt"] >= 10000], key=lambda x: x["amt"], reverse=True)[:8]
+    if not targets:
+        return [], {
+            "windowHours": 72,
+            "minWhaleHype": 10000,
+            "totalExpiredAllHype": total_expired_all,
+            "totalExpiredAllAddrs": total_expired_addrs,
+            "trackedWhaleCount": 0,
+            "verifiedWhaleCount": 0,
+            "trackedUnlockedHype": 0.0,
+            "soldSpotHype": 0.0,
+            "activeSellOrderHype": 0.0,
+            "transferredOrBridgedHype": 0.0,
+            "restakedHype": 0.0,
+            "holdingSpotHype": 0.0,
+            "realizedSellRatePct": 0.0 if total_expired_all == 0 else None,
+        }
+
+    hype_pairs = fetch_hype_spot_pairs()
+    watch_rows = []
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futs = [pool.submit(_inspect_single_post_unlock_whale, t, hype_pairs, aliases) for t in targets]
+        for fut in futs:
+            watch_rows.append(fut.result())
+
+    verified = [r for r in watch_rows if r.get("status") != "UNKNOWN"]
+    tracked_unlocked = sum(r["unlockedHype"] for r in verified)
+    sold_sum = 0.0
+    order_sum = 0.0
+    transfer_sum = 0.0
+    restaked_sum = 0.0
+    holding_sum = 0.0
+
+    for r in verified:
+        cap = r["unlockedHype"]
+        s = min(cap, r["soldSpotHype"])
+        rem = max(0.0, cap - s)
+        o = min(rem, r["spotHoldHype"])
+        rem = max(0.0, rem - o)
+        tr = min(rem, r["transferredOutHype"] + r["bridgeOutHype"])
+        rem = max(0.0, rem - tr)
+        rs = min(rem, r["restakedHype"])
+        rem = max(0.0, rem - rs)
+        h = min(rem, r["spotBalanceHype"] or 0.0)
+        sold_sum += s
+        order_sum += o
+        transfer_sum += tr
+        restaked_sum += rs
+        holding_sum += h
+
+    sell_rate = round(((sold_sum + order_sum) / tracked_unlocked) * 100, 2) if tracked_unlocked > 0 else None
+    summary = {
+        "windowHours": 72,
+        "minWhaleHype": 10000,
+        "totalExpiredAllHype": total_expired_all,
+        "totalExpiredAllAddrs": total_expired_addrs,
+        "trackedWhaleCount": len(targets),
+        "verifiedWhaleCount": len(verified),
+        "trackedUnlockedHype": round(tracked_unlocked, 2),
+        "soldSpotHype": round(sold_sum, 2),
+        "activeSellOrderHype": round(order_sum, 2),
+        "transferredOrBridgedHype": round(transfer_sum, 2),
+        "restakedHype": round(restaked_sum, 2),
+        "holdingSpotHype": round(holding_sum, 2),
+        "realizedSellRatePct": sell_rate,
+    }
+    return watch_rows, summary
 
 
 def fetch_hypurrscan_unstaking():
@@ -606,7 +877,15 @@ def fetch_all():
                 "txCount": len(upcoming_24h),
             }
 
-            unstaking = {"schedule7d": schedule_7d, "whales": whales, "next24h": next_24h}
+            post_watch, post_summary = build_post_unlock_watch(queue, aliases, now_ms)
+
+            unstaking = {
+                "schedule7d": schedule_7d,
+                "whales": whales,
+                "next24h": next_24h,
+                "postUnlockWatch": post_watch,
+                "postUnlockSummary72h": post_summary,
+            }
 
     # -------------------------------------------------------------------------
     # 4. Monthly Unlocks & Actual Distributions (DefiLlama Unlocks — last 6m)
