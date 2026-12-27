@@ -1,11 +1,11 @@
 {
   "meta": {
-    "asOf": "2026-12-27T16:21:07Z",
+    "asOf": "2026-12-27T16:32:43Z",
     "source": "PRODUCTION LIVE: Hyperliquid Public Node + DefiLlama + CryptoETF.today + Hypurrscan",
     "currency": "USD",
-    "totalSupplyHype": 998508479.64,
+    "totalSupplyHype": 998508475.75,
     "circulatingSupplyHype": 235016770.29,
-    "l1CirculatingSupplyHype": 300400596.14,
+    "l1CirculatingSupplyHype": 300400381.02,
     "etfMeta": {
       "asOf": "2026-12-24",
       "netAssetsUsd": 325217847.0,
@@ -17,76 +17,97 @@
         "THYP"
       ]
     },
+    "oiHistory": [
+      {
+        "ts": "2026-12-26T09:57:12Z",
+        "oiHype": 18938754.14
+      },
+      {
+        "ts": "2026-12-27T13:17:25Z",
+        "oiHype": 19044742.14
+      },
+      {
+        "ts": "2026-12-27T16:21:07Z",
+        "oiHype": 19059290.76
+      },
+      {
+        "ts": "2026-12-27T16:32:43Z",
+        "oiHype": 19064257.36
+      }
+    ],
     "sourceHealth": {
       "hyperliquidMarket": {
         "label": "Hyperliquid 盘口行情",
         "status": "ok",
-        "latestDataAt": "2026-12-27T16:21:07Z",
-        "latencyMs": 3276,
+        "latestDataAt": "2026-12-27T16:32:43Z",
+        "latencyMs": 2995,
         "error": null
       },
       "hyperliquidToken": {
         "label": "Hyperliquid 供给链上数据",
         "status": "ok",
-        "latestDataAt": "2026-12-27T16:21:07Z",
-        "latencyMs": 4892,
+        "latestDataAt": "2026-12-27T16:32:43Z",
+        "latencyMs": 4565,
         "error": null
       },
       "hyperliquidStaking": {
         "label": "Hyperliquid PoS 质押通胀",
         "status": "ok",
-        "latestDataAt": "2026-12-27T16:21:07Z",
-        "latencyMs": 2862,
+        "latestDataAt": "2026-12-27T16:32:43Z",
+        "latencyMs": 2700,
         "error": null
       },
       "defillamaBuybacks": {
         "label": "DefiLlama 回购销毁",
         "status": "ok",
         "latestDataAt": "2026-12-26",
-        "latencyMs": 3212,
+        "latencyMs": 3043,
         "error": null
       },
       "defillamaFees": {
         "label": "DefiLlama 协议收入",
         "status": "ok",
         "latestDataAt": "2026-12-27",
-        "latencyMs": 3303,
+        "latencyMs": 3053,
         "error": null
       },
       "hypurrscanUnstaking": {
         "label": "Hypurrscan 解质押队列",
         "status": "ok",
-        "latestDataAt": "2026-12-27T16:21:07Z",
-        "latencyMs": 6887,
+        "latestDataAt": "2026-12-27T16:32:43Z",
+        "latencyMs": 6336,
         "error": null
       },
       "defillamaUnlocks": {
         "label": "DefiLlama 解锁追踪",
         "status": "ok",
         "latestDataAt": "2026-12",
-        "latencyMs": 3902,
+        "latencyMs": 3120,
         "error": null
       },
       "cryptoEtf": {
         "label": "CryptoETF 现货流向",
         "status": "ok",
         "latestDataAt": "2026-12-25",
-        "latencyMs": 4860,
+        "latencyMs": 4378,
         "error": null
       }
     },
     "fetchErrors": null
   },
   "market": {
-    "priceUsd": 69.6493,
-    "priceChange24hPct": -0.0268,
-    "openInterestUsd": 1327466259.93,
+    "priceUsd": 69.2989,
+    "priceChange24hPct": -0.5298,
+    "openInterestHype": 19064257.36,
+    "openInterestUsd": 1321132064.36,
+    "openInterestChange24hPct": 0.66,
     "fundingRate8hPct": 0.01,
-    "volume24hUsd": 84350030.36
+    "volume24hUsd": 86323413.35,
+    "volume24hChangePct": -18.77
   },
   "stakingEmission": {
     "dailyHype": 26895.8,
-    "totalStakedHype": 438253471.33,
+    "totalStakedHype": 438253400.2,
     "aprPct": 2.24,
     "sourceMode": "live"
   },
@@ -550,44 +571,44 @@
     "schedule7d": [
       {
         "date": "2026-12-27",
-        "hypeAmount": 3042.77,
-        "usdValue": 211926.8,
+        "hypeAmount": 1939.27,
+        "usdValue": 134389.28,
         "whaleCount": 0
       },
       {
         "date": "2026-12-28",
         "hypeAmount": 544940.76,
-        "usdValue": 37954742.48,
+        "usdValue": 37763795.23,
         "whaleCount": 5
       },
       {
         "date": "2026-12-29",
         "hypeAmount": 357483.49,
-        "usdValue": 24898474.84,
+        "usdValue": 24773212.63,
         "whaleCount": 2
       },
       {
         "date": "2026-12-30",
         "hypeAmount": 57021.28,
-        "usdValue": 3971492.24,
+        "usdValue": 3951511.98,
         "whaleCount": 2
       },
       {
         "date": "2026-12-31",
         "hypeAmount": 1146580.42,
-        "usdValue": 79858523.65,
+        "usdValue": 79456761.87,
         "whaleCount": 6
       },
       {
         "date": "2027-01-01",
         "hypeAmount": 22523.29,
-        "usdValue": 1568731.38,
+        "usdValue": 1560839.22,
         "whaleCount": 1
       },
       {
         "date": "2027-01-02",
         "hypeAmount": 20252.86,
-        "usdValue": 1410597.52,
+        "usdValue": 1403500.92,
         "whaleCount": 0
       }
     ],
@@ -666,11 +687,11 @@
       }
     ],
     "next24h": {
-      "hypeAmount": 254587.27,
-      "usdValue": 17731825.14,
-      "addressCount": 92,
+      "hypeAmount": 253533.77,
+      "usdValue": 17569611.37,
+      "addressCount": 91,
       "whaleCount": 3,
-      "txCount": 96
+      "txCount": 95
     },
     "postUnlockWatch": [
       {
@@ -785,7 +806,7 @@
     "postUnlockSummary72h": {
       "windowHours": 72,
       "minWhaleHype": 10000,
-      "totalExpiredAllHype": 708029.47,
+      "totalExpiredAllHype": 703626.52,
       "totalExpiredAllAddrs": 258,
       "trackedWhaleCount": 6,
       "verifiedWhaleCount": 6,
@@ -839,7 +860,7 @@
       "nominalUnlockHype": 9916667,
       "claimedHype": 60000.0,
       "estimatedSellHype": 60000.0,
-      "avgPriceUsd": 64.17
+      "avgPriceUsd": 64.16
     }
   ]
 }

@@ -34,6 +34,8 @@ jobs:
           python-version: "3.12"
 
       - name: Fetch latest HYPE live data
+        env:
+          HYPE_SEED_SNAPSHOT_URL: https://lotus0099.github.io/hype-monitor/live_data.json
         run: python3 fetch_live_data.py live_data.json
 
       - name: Stage static site artifacts

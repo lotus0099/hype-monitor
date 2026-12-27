@@ -151,15 +151,160 @@ def fetch_hyperliquid_market():
             return {
                 "priceUsd": round(mark_px, 4),
                 "priceChange24hPct": chg_pct,
+                "openInterestHype": round(oi_coins, 2) if oi_coins is not None else None,
                 "openInterestUsd": round(oi_coins * mark_px, 2)
                 if oi_coins is not None
                 else None,
+                "openInterestChange24hPct": None,
                 "fundingRate8hPct": round(funding_1h * 8 * 100, 6)
                 if funding_1h is not None
                 else None,
                 "volume24hUsd": round(vol_24h, 2) if vol_24h is not None else None,
+                "volume24hChangePct": None,
             }
     return None
+
+
+def fetch_hyperliquid_volume_24h_delta():
+    now_ms = int(datetime.datetime.now(datetime.timezone.utc).timestamp() * 1000)
+    start_ms = now_ms - 49 * 3600 * 1000
+    raw = http_request(
+        "https://api.hyperliquid.xyz/info",
+        {
+            "type": "candleSnapshot",
+            "req": {"coin": "HYPE", "interval": "1h", "startTime": start_ms, "endTime": now_ms},
+        },
+        timeout=12,
+        retries=1,
+    )
+    candles = json.loads(raw)
+    if not isinstance(candles, list) or len(candles) < 36:
+        return None
+    cur_cutoff = now_ms - 24 * 3600 * 1000
+    prev_cutoff = now_ms - 48 * 3600 * 1000
+    cur_ntl = 0.0
+    prev_ntl = 0.0
+    cur_cnt = 0
+    prev_cnt = 0
+    for c in candles:
+        t = c.get("t")
+        v = safe_float(c.get("v"))
+        h = safe_float(c.get("h"))
+        l = safe_float(c.get("l"))
+        cl = safe_float(c.get("c"))
+        if t is None or v is None or v < 0 or cl is None or cl <= 0:
+            continue
+        px = (h + l + cl) / 3.0 if (h is not None and l is not None and h > 0 and l > 0) else cl
+        ntl = v * px
+        if t >= cur_cutoff:
+            cur_ntl += ntl
+            cur_cnt += 1
+        elif t >= prev_cutoff:
+            prev_ntl += ntl
+            prev_cnt += 1
+    if cur_cnt < 18 or prev_cnt < 18 or prev_ntl <= 0:
+        return None
+    return round(((cur_ntl - prev_ntl) / prev_ntl) * 100.0, 2)
+
+
+def _load_seed_oi_history(local_snapshot_path=None):
+    points = []
+    # 1. Try local live_data.json
+    paths = [local_snapshot_path] if local_snapshot_path else []
+    default_local = os.path.join(os.path.dirname(os.path.abspath(__file__)), "live_data.json")
+    if default_local not in paths:
+        paths.append(default_local)
+    for p in paths:
+        if p and os.path.exists(p):
+            try:
+                data = json.load(open(p, "r", encoding="utf-8"))
+                hist = (data.get("meta") or {}).get("oiHistory") or []
+                if isinstance(hist, list):
+                    points.extend(hist)
+                # Also extract the snapshot's own market point if present
+                as_of = (data.get("meta") or {}).get("asOf")
+                mkt = data.get("market") or {}
+                oi_h = safe_float(mkt.get("openInterestHype"))
+                if oi_h is None:
+                    oi_u = safe_float(mkt.get("openInterestUsd"))
+                    px = safe_float(mkt.get("priceUsd"))
+                    if oi_u and px and px > 0:
+                        oi_h = round(oi_u / px, 2)
+                if as_of and oi_h and oi_h > 0:
+                    points.append({"ts": as_of, "oiHype": oi_h})
+            except Exception:
+                pass
+    # 2. Optional remote seed URL (used by GitHub Actions to preserve rolling history across deploys)
+    seed_url = os.environ.get("HYPE_SEED_SNAPSHOT_URL", "").strip()
+    if seed_url:
+        try:
+            raw = http_request(seed_url, timeout=8, retries=1)
+            data = json.loads(raw)
+            hist = (data.get("meta") or {}).get("oiHistory") or []
+            if isinstance(hist, list):
+                points.extend(hist)
+            as_of = (data.get("meta") or {}).get("asOf")
+            mkt = data.get("market") or {}
+            oi_h = safe_float(mkt.get("openInterestHype"))
+            if oi_h is None:
+                oi_u = safe_float(mkt.get("openInterestUsd"))
+                px = safe_float(mkt.get("priceUsd"))
+                if oi_u and px and px > 0:
+                    oi_h = round(oi_u / px, 2)
+            if as_of and oi_h and oi_h > 0:
+                points.append({"ts": as_of, "oiHype": oi_h})
+        except Exception:
+            pass
+    return points
+
+
+def _update_oi_history_and_delta(current_oi_hype, now_utc, seed_points):
+    parsed = []
+    for pt in seed_points:
+        if not isinstance(pt, dict):
+            continue
+        ts_str = pt.get("ts")
+        val = safe_float(pt.get("oiHype"))
+        if not isinstance(ts_str, str) or val is None or val <= 0:
+            continue
+        try:
+            dt = datetime.datetime.fromisoformat(ts_str.replace("Z", "+00:00"))
+            parsed.append((dt, round(val, 2)))
+        except ValueError:
+            continue
+
+    if current_oi_hype is not None and current_oi_hype > 0:
+        parsed.append((now_utc, round(current_oi_hype, 2)))
+
+    # Keep last 7 days, deduplicate points within 5 minutes
+    cutoff_7d = now_utc - datetime.timedelta(days=7)
+    parsed = [(dt, val) for dt, val in parsed if dt >= cutoff_7d]
+    parsed.sort(key=lambda x: x[0])
+
+    deduped = []
+    for dt, val in parsed:
+        if deduped and abs((dt - deduped[-1][0]).total_seconds()) < 300:
+            deduped[-1] = (dt, val)
+        else:
+            deduped.append((dt, val))
+
+    # Find reference point closest to 24h ago (within [18h, 36h] window)
+    delta_pct = None
+    if current_oi_hype is not None and current_oi_hype > 0:
+        best_ref = None
+        best_diff = None
+        for dt, val in deduped:
+            age_h = (now_utc - dt).total_seconds() / 3600.0
+            if 18.0 <= age_h <= 36.0 and val > 0:
+                diff = abs(age_h - 24.0)
+                if best_diff is None or diff < best_diff:
+                    best_diff = diff
+                    best_ref = val
+        if best_ref is not None and best_ref > 0:
+            delta_pct = round(((current_oi_hype - best_ref) / best_ref) * 100.0, 2)
+
+    serialized = [{"ts": dt.strftime("%Y-%m-%dT%H:%M:%SZ"), "oiHype": val} for dt, val in deduped]
+    return serialized, delta_pct
 
 
 def fetch_hyperliquid_token_details():
@@ -643,6 +788,7 @@ def fetch_all():
 
     tasks = {
         "market": fetch_hyperliquid_market,
+        "volume24hDelta": fetch_hyperliquid_volume_24h_delta,
         "tokenDetails": fetch_hyperliquid_token_details,
         "stakingEmission": fetch_hyperliquid_staking_emission,
         "dailyPrices": fetch_hyperliquid_daily_prices,
@@ -673,6 +819,15 @@ def fetch_all():
                 errors[k] = str(exc)
 
     market = results["market"]
+    oi_history = []
+    if isinstance(market, dict):
+        if results.get("volume24hDelta") is not None:
+            market["volume24hChangePct"] = results["volume24hDelta"]
+        seed_pts = _load_seed_oi_history()
+        oi_history, oi_delta_24h = _update_oi_history_and_delta(
+            market.get("openInterestHype"), now_utc, seed_pts
+        )
+        market["openInterestChange24hPct"] = oi_delta_24h
     token_details = results["tokenDetails"] or {}
     daily_prices = results["dailyPrices"] or {}
     spot_price = (
@@ -1054,6 +1209,7 @@ def fetch_all():
             if token_details.get("l1CirculatingSupply")
             else None,
             "etfMeta": etf_meta,
+            "oiHistory": oi_history if oi_history else None,
             "sourceHealth": source_health,
             "fetchErrors": errors if errors else None,
         },

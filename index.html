@@ -62,14 +62,20 @@
     /* Header */
     .topbar {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 14px 18px;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px 16px;
       background: var(--bg-panel);
       border: 1px solid var(--border-subtle);
       border-radius: var(--radius-lg);
+    }
+
+    .topbar-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
     }
 
     .brand {
@@ -188,11 +194,14 @@
     .market-strip {
       display: grid;
       grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 10px;
-      padding: 10px 14px;
-      background: var(--bg-panel);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-md);
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .ticker-delta {
+      font-size: 12px;
+      font-weight: 600;
     }
 
     .ticker-item {
@@ -966,59 +975,43 @@
 </head>
 <body>
   <div class="container">
-    <!-- Top Header & Data Injection Controls -->
+    <!-- Compact Top Header + Integrated Market & Derivatives Strip -->
     <header class="topbar">
-      <div class="brand">
-        <div class="brand-logo mono">H</div>
-        <div>
+      <div class="topbar-head">
+        <div class="brand">
+          <div class="brand-logo mono">H</div>
           <h1>HYPE 代币供需与资金面监控终端</h1>
-          <div class="brand-sub">
-            <span id="metaSource">Data Pending / Unavailable</span>
-            <span>·</span>
-            <span>快照时间: <span id="metaAsOf" class="mono">Data Pending / Unavailable</span></span>
-            <span id="metaFreshness" class="meta-pill" hidden></span>
-            <span id="metaHealth" class="meta-pill" hidden></span>
-          </div>
+        </div>
+        <div class="brand-sub" style="margin-top:0;">
+          <span>快照时间: <span id="metaAsOf" class="mono">Data Pending / Unavailable</span></span>
+          <span id="metaFreshness" class="meta-pill" hidden></span>
+          <span id="metaHealth" class="meta-pill" hidden></span>
         </div>
       </div>
 
-      <div class="toolbar">
-        <select id="evalSelector" class="btn-select" title="切换生产实盘数据或回归测试样本">
-          <option value="live" selected>生产实盘数据 (Live)</option>
-          <option value="mock">内置 MOCK_DATA（演示）</option>
-          <option value="evals/control.json">样本: control.json（基准正常）</option>
-          <option value="evals/edge_extreme.json">样本: edge_extreme.json（极端共振）</option>
-          <option value="evals/boundary_missing.json">样本: boundary_missing.json（缺失边界）</option>
-        </select>
-        <button id="btnImportJson" class="btn" type="button">导入本地 JSON</button>
-        <input id="jsonFileInput" type="file" accept=".json,application/json" />
-        <button id="btnFetchLive" class="btn btn-primary" type="button">刷新生产实盘数据</button>
-      </div>
+      <section class="market-strip" aria-label="盘口与衍生品辅助条">
+        <div class="ticker-item">
+          <span class="ticker-label">HYPE 现价</span>
+          <div class="ticker-val mono" id="mktPrice">—</div>
+        </div>
+        <div class="ticker-item">
+          <span class="ticker-label">24H 涨跌幅</span>
+          <div class="ticker-val mono" id="mktChange">—</div>
+        </div>
+        <div class="ticker-item">
+          <span class="ticker-label">合约持仓量 (OI · HYPE)</span>
+          <div class="ticker-val mono" id="mktOi">—</div>
+        </div>
+        <div class="ticker-item">
+          <span class="ticker-label">8H 资金费率 (Funding)</span>
+          <div class="ticker-val mono" id="mktFunding">—</div>
+        </div>
+        <div class="ticker-item">
+          <span class="ticker-label">24H 成交额</span>
+          <div class="ticker-val mono" id="mktVolume">—</div>
+        </div>
+      </section>
     </header>
-
-    <!-- Module 7: Compact Market & Derivatives Strip -->
-    <section class="market-strip" aria-label="盘口与衍生品辅助条">
-      <div class="ticker-item">
-        <span class="ticker-label">HYPE 现价</span>
-        <div class="ticker-val mono" id="mktPrice">—</div>
-      </div>
-      <div class="ticker-item">
-        <span class="ticker-label">24H 涨跌幅</span>
-        <div class="ticker-val mono" id="mktChange">—</div>
-      </div>
-      <div class="ticker-item">
-        <span class="ticker-label">合约持仓量 (OI)</span>
-        <div class="ticker-val mono" id="mktOi">—</div>
-      </div>
-      <div class="ticker-item">
-        <span class="ticker-label">8H 资金费率 (Funding)</span>
-        <div class="ticker-val mono" id="mktFunding">—</div>
-      </div>
-      <div class="ticker-item">
-        <span class="ticker-label">24H 成交额</span>
-        <div class="ticker-val mono" id="mktVolume">—</div>
-      </div>
-    </section>
 
     <!-- Missing Data Notice Banner -->
     <div id="missingBanner" class="missing-banner" role="status">
@@ -2216,9 +2209,18 @@
         market: {
           priceUsd: spotPriceUsd,
           priceChange24hPct: market && isFiniteNum(market.priceChange24hPct) ? market.priceChange24hPct : null,
+          openInterestHype:
+            market && isFiniteNum(market.openInterestHype)
+              ? market.openInterestHype
+              : market && isFiniteNum(market.openInterestUsd) && spotPriceUsd && spotPriceUsd > 0
+                ? market.openInterestUsd / spotPriceUsd
+                : null,
           openInterestUsd: market && isFiniteNum(market.openInterestUsd) ? market.openInterestUsd : null,
+          openInterestChange24hPct:
+            market && isFiniteNum(market.openInterestChange24hPct) ? market.openInterestChange24hPct : null,
           fundingRate8hPct: market && isFiniteNum(market.fundingRate8hPct) ? market.fundingRate8hPct : null,
-          volume24hUsd: market && isFiniteNum(market.volume24hUsd) ? market.volume24hUsd : null
+          volume24hUsd: market && isFiniteNum(market.volume24hUsd) ? market.volume24hUsd : null,
+          volume24hChangePct: market && isFiniteNum(market.volume24hChangePct) ? market.volume24hChangePct : null
         },
         stakingEmission,
         thresholds,
@@ -2470,14 +2472,23 @@
     }
 
     function renderHeaderAndMarket(m) {
-      document.getElementById("metaSource").textContent = m.meta.source;
+      const metaSourceEl = document.getElementById("metaSource");
+      if (metaSourceEl) metaSourceEl.textContent = m.meta.source;
       document.getElementById("metaAsOf").textContent = m.meta.asOf || PENDING_TEXT;
       renderFreshnessAndHealth(m);
 
-      const setTicker = (id, valHtml, cls = "") => {
+      const setTicker = (id, valHtml, cls = "", title = "") => {
         const el = document.getElementById(id);
+        if (!el) return;
         el.className = `ticker-val mono ${cls}`;
         el.innerHTML = valHtml;
+        if (title) el.title = title;
+      };
+
+      const fmtDeltaSpan = (pct) => {
+        if (pct === null || !Number.isFinite(pct)) return "";
+        const cls = pct > 0 ? "text-pos" : pct < 0 ? "text-neg" : "text-muted";
+        return `<span class="ticker-delta ${cls}">${fmtPct(pct, 2, true)}</span>`;
       };
 
       setTicker(
@@ -2489,19 +2500,25 @@
         m.market.priceChange24hPct !== null ? fmtPct(m.market.priceChange24hPct, 2, true) : `<span class="pending-inline">${PENDING_TEXT}</span>`,
         m.market.priceChange24hPct === null ? "" : (m.market.priceChange24hPct >= 0 ? "text-pos" : "text-neg")
       );
-      setTicker(
-        "mktOi",
-        m.market.openInterestUsd !== null ? fmtCompact(m.market.openInterestUsd, "$") : `<span class="pending-inline">${PENDING_TEXT}</span>`
-      );
+      const oiHtml =
+        m.market.openInterestHype !== null
+          ? `<span>${fmtWan(m.market.openInterestHype)} HYPE</span>${fmtDeltaSpan(m.market.openInterestChange24hPct)}`
+          : `<span class="pending-inline">${PENDING_TEXT}</span>`;
+      const oiTitle =
+        m.market.openInterestHype !== null
+          ? `精确持仓: ${fmtInt(m.market.openInterestHype)} HYPE${m.market.openInterestUsd !== null ? ` · 折合 ${fmtCompact(m.market.openInterestUsd, "$")}` : ""}`
+          : "";
+      setTicker("mktOi", oiHtml, "", oiTitle);
       setTicker(
         "mktFunding",
         m.market.fundingRate8hPct !== null ? fmtPct(m.market.fundingRate8hPct, 4, true) : `<span class="pending-inline">${PENDING_TEXT}</span>`,
         m.market.fundingRate8hPct === null ? "" : (m.market.fundingRate8hPct >= 0 ? "text-pos" : "text-neg")
       );
-      setTicker(
-        "mktVolume",
-        m.market.volume24hUsd !== null ? fmtCompact(m.market.volume24hUsd, "$") : `<span class="pending-inline">${PENDING_TEXT}</span>`
-      );
+      const volHtml =
+        m.market.volume24hUsd !== null
+          ? `<span>${fmtCompact(m.market.volume24hUsd, "$")}</span>${fmtDeltaSpan(m.market.volume24hChangePct)}`
+          : `<span class="pending-inline">${PENDING_TEXT}</span>`;
+      setTicker("mktVolume", volHtml);
 
       // Missing Banner
       const banner = document.getElementById("missingBanner");
@@ -3456,7 +3473,7 @@
         if (res.ok) {
           const json = await res.json();
           if (json && json.meta) {
-            selector.value = "live";
+            if (selector) selector.value = "live";
             renderDashboard(json);
             if (forceRefresh) showToast(`生产实盘已刷新：${json.meta.asOf}`);
             return true;
@@ -3472,7 +3489,7 @@
         if (res.ok) {
           const json = await res.json();
           if (json && json.meta) {
-            selector.value = "live";
+            if (selector) selector.value = "live";
             renderDashboard(json);
             if (forceRefresh) {
               showToast(`已加载最新云端快照：${json.meta.asOf}（云端每 6h 自动更新）`);
@@ -3663,56 +3680,61 @@
       if (latestMetrics) renderModule2Buybacks(latestMetrics);
     });
 
-    document.getElementById("btnImportJson").addEventListener("click", () => {
-      document.getElementById("jsonFileInput").click();
-    });
+    const btnImportJson = document.getElementById("btnImportJson");
+    const jsonFileInput = document.getElementById("jsonFileInput");
+    if (btnImportJson && jsonFileInput) {
+      btnImportJson.addEventListener("click", () => jsonFileInput.click());
+      jsonFileInput.addEventListener("change", (ev) => {
+        const file = ev.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            renderDashboard(parsed);
+            showToast(`已载入本地 JSON：${file.name}`);
+          } catch (err) {
+            showToast(`JSON 解析失败：${err.message}`);
+          }
+        };
+        reader.readAsText(file);
+        ev.target.value = "";
+      });
+    }
 
-    document.getElementById("jsonFileInput").addEventListener("change", (ev) => {
-      const file = ev.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(String(reader.result));
-          renderDashboard(parsed);
-          showToast(`已载入本地 JSON：${file.name}`);
-        } catch (err) {
-          showToast(`JSON 解析失败：${err.message}`);
+    const evalSelector = document.getElementById("evalSelector");
+    if (evalSelector) {
+      evalSelector.addEventListener("change", async (ev) => {
+        const val = ev.target.value;
+        if (val === "live") {
+          const ok = await loadProductionLiveData(false);
+          if (!ok) {
+            ev.target.value = "mock";
+            renderDashboard(MOCK_DATA);
+            showToast("未检测到本地实盘服务或 live_data.json，已回退内置 MOCK_DATA");
+          }
+          return;
         }
-      };
-      reader.readAsText(file);
-      ev.target.value = "";
-    });
-
-    document.getElementById("evalSelector").addEventListener("change", async (ev) => {
-      const val = ev.target.value;
-      if (val === "live") {
-        const ok = await loadProductionLiveData(false);
-        if (!ok) {
-          ev.target.value = "mock";
+        if (val === "mock") {
           renderDashboard(MOCK_DATA);
-          showToast("未检测到本地实盘服务或 live_data.json，已回退内置 MOCK_DATA");
+          showToast("已切回内置 MOCK_DATA（演示数据）");
+          return;
         }
-        return;
-      }
-      if (val === "mock") {
-        renderDashboard(MOCK_DATA);
-        showToast("已切回内置 MOCK_DATA（演示数据）");
-        return;
-      }
-      try {
-        const res = await fetch(val);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = await res.json();
-        renderDashboard(json);
-        showToast(`已载入回归样本：${val}`);
-      } catch (_) {
-        showToast("file:// 模式下无法 fetch 本地 JSON，请点击“导入本地 JSON”选择 evals 文件");
-        ev.target.value = "mock";
-      }
-    });
+        try {
+          const res = await fetch(val);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const json = await res.json();
+          renderDashboard(json);
+          showToast(`已载入回归样本：${val}`);
+        } catch (_) {
+          showToast("file:// 模式下无法 fetch 本地 JSON");
+          ev.target.value = "mock";
+        }
+      });
+    }
 
-    document.getElementById("btnFetchLive").addEventListener("click", () => loadProductionLiveData(true));
+    const btnFetchLive = document.getElementById("btnFetchLive");
+    if (btnFetchLive) btnFetchLive.addEventListener("click", () => loadProductionLiveData(true));
 
     // Expose pure calculator & loader on window for QA / Playwright / DevTools verification
     window.calcTokenomicsMetrics = calcTokenomicsMetrics;
@@ -3723,7 +3745,7 @@
     (async () => {
       const loadedLive = await loadProductionLiveData(false);
       if (!loadedLive) {
-        document.getElementById("evalSelector").value = "mock";
+        if (evalSelector) evalSelector.value = "mock";
         renderDashboard(MOCK_DATA);
       }
     })();
