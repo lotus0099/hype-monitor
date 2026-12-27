@@ -1384,7 +1384,8 @@
         frontLoadPct: null,
         peakDay: null,
         top2AddressSharePct: null,
-        whales: []
+        whales: [],
+        postUnlockWatch: []
       };
 
       if (rawSchedule) {
@@ -1524,6 +1525,34 @@
             unstaking.top2AddressSharePct = Math.min(100, (top2Sum / denom7d) * 100);
           }
         }
+      }
+
+      const rawPostWatch = rawUnstake ? safeArray(rawUnstake.postUnlockWatch) : null;
+      if (rawPostWatch) {
+        unstaking.postUnlockWatch = rawPostWatch
+          .filter((p) => p && typeof p === "object")
+          .map((p) => {
+            const addr = typeof p.address === "string" ? p.address : "Unknown";
+            return {
+              address: addr,
+              shortAddress: addr.length > 12 ? `${addr.slice(0, 6)}...${addr.slice(-4)}` : addr,
+              label: typeof p.label === "string" ? p.label : "On-Chain Staker",
+              unlockedHype: isFiniteNum(p.unlockedHype) ? p.unlockedHype : null,
+              unlockTimestamp: typeof p.unlockTimestamp === "string" ? p.unlockTimestamp : null,
+              spotBalanceHype: isFiniteNum(p.spotBalanceHype) ? p.spotBalanceHype : null,
+              spotHoldHype: isFiniteNum(p.spotHoldHype) ? p.spotHoldHype : 0,
+              soldSpotHype: isFiniteNum(p.soldSpotHype) ? p.soldSpotHype : 0,
+              soldAvgPriceUsd: isFiniteNum(p.soldAvgPriceUsd) ? p.soldAvgPriceUsd : null,
+              activeTwapCount: isFiniteNum(p.activeTwapCount) ? p.activeTwapCount : 0,
+              transferredOutHype: isFiniteNum(p.transferredOutHype) ? p.transferredOutHype : 0,
+              transferDest: typeof p.transferDest === "string" ? p.transferDest : null,
+              bridgeOutHype: isFiniteNum(p.bridgeOutHype) ? p.bridgeOutHype : 0,
+              restakedHype: isFiniteNum(p.restakedHype) ? p.restakedHype : 0,
+              perpShortHype: isFiniteNum(p.perpShortHype) ? p.perpShortHype : 0,
+              status: typeof p.status === "string" ? p.status : "HOLDING",
+              statusText: typeof p.statusText === "string" ? p.statusText : "静卧现货"
+            };
+          });
       }
 
       if (!unstaking.scheduleAvailable) {
@@ -2119,14 +2148,18 @@
         freshEl.title = `静态样本时间：${m.meta.asOf}`;
       } else {
         const ageMin = Math.max(0, (Date.now() - tsMs) / 60000);
+        const ageHours = ageMin / 60;
         let label = "刚刚更新";
         let cls = "ok";
-        if (ageMin >= 120) {
-          label = `已过期 · ${(ageMin / 60).toFixed(1)}h 前`;
+        if (ageHours >= 12) {
+          label = `已过期 · ${ageHours.toFixed(1)}h 前`;
           cls = "err";
-        } else if (ageMin >= 30) {
-          label = `较旧 · ${Math.round(ageMin)}m 前`;
+        } else if (ageHours >= 6.5) {
+          label = `较旧 · ${ageHours.toFixed(1)}h 前`;
           cls = "warn";
+        } else if (ageMin >= 60) {
+          label = `${ageHours.toFixed(1)}h 前更新`;
+          cls = "ok";
         } else if (ageMin >= 1) {
           label = `${Math.round(ageMin)}m 前更新`;
           cls = "ok";
@@ -2140,7 +2173,7 @@
         freshEl.textContent = label;
         freshEl.title = m.meta.serveNotice
           ? `${m.meta.serveNotice}\n快照 UTC: ${m.meta.asOf}`
-          : `快照 UTC: ${m.meta.asOf}（>30m 标黄，>2h 标红）`;
+          : `快照 UTC: ${m.meta.asOf}（云端每 6h 更新；>6.5h 标黄，>12h 标红）`;
       }
 
       const sh = m.meta.sourceHealth;
@@ -2725,6 +2758,75 @@
           </div>
         `;
       }
+
+      // Post-Unlock Path A/B/C Automatic Monitor (expired within last 72h, >= 50K HYPE)
+      if (Array.isArray(m.unstaking.postUnlockWatch) && m.unstaking.postUnlockWatch.length > 0) {
+        const postRows = m.unstaking.postUnlockWatch
+          .map((p) => {
+            const pillCls =
+              p.status === "PATH_A_SELLING"
+                ? "neg"
+                : p.status === "PATH_B_OTC" || p.status === "HOLDING"
+                  ? "warn"
+                  : p.status === "RESTAKED"
+                    ? "pos"
+                    : "";
+            const detailParts = [];
+            if (p.soldSpotHype > 0) {
+              detailParts.push(`盘内已卖 ${fmtCompact(p.soldSpotHype)}${p.soldAvgPriceUsd ? ` (@$${p.soldAvgPriceUsd.toFixed(2)})` : ""}`);
+            }
+            if (p.spotHoldHype > 0) detailParts.push(`挂单冻结 ${fmtCompact(p.spotHoldHype)}`);
+            if (p.activeTwapCount > 0) detailParts.push(`活跃 TWAP ${p.activeTwapCount} 笔`);
+            if (p.transferredOutHype > 0) {
+              const dst = p.transferDest && p.transferDest.length > 12 ? `${p.transferDest.slice(0, 6)}...${p.transferDest.slice(-4)}` : (p.transferDest || "");
+              detailParts.push(`点对点转出 ${fmtCompact(p.transferredOutHype)}${dst ? ` → ${dst}` : ""}`);
+            }
+            if (p.bridgeOutHype > 0) detailParts.push(`跨桥 EVM ${fmtCompact(p.bridgeOutHype)}`);
+            if (p.restakedHype > 0) detailParts.push(`回流质押 ${fmtCompact(p.restakedHype)}`);
+            if (p.perpShortHype > 0) detailParts.push(`盘内开空 ${fmtCompact(p.perpShortHype)}`);
+            if (detailParts.length === 0) {
+              detailParts.push(`现货余额 ${p.spotBalanceHype !== null ? fmtInt(p.spotBalanceHype) : PENDING_TEXT} · 挂单 0 · 成交 0`);
+            }
+            const unlockDt = p.unlockTimestamp ? p.unlockTimestamp.slice(5, 16).replace("T", " ") + "Z" : "";
+            return `
+              <tr>
+                <td class="mono" title="${escapeHtml(p.address)}">
+                  <div>${escapeHtml(p.shortAddress)}</div>
+                  <div class="whale-batch-sub">${escapeHtml(unlockDt)} 到期</div>
+                </td>
+                <td><span class="pill ${pillCls}" style="font-size:10.5px;">${escapeHtml(p.statusText)}</span></td>
+                <td class="num mono">${p.unlockedHype !== null ? fmtInt(p.unlockedHype) : PENDING_TEXT}</td>
+                <td class="mono" style="white-space:normal; font-size:11px; color:var(--text-secondary);">${escapeHtml(detailParts.join(" · "))}</td>
+              </tr>
+            `;
+          })
+          .join("");
+
+        tableArea.insertAdjacentHTML(
+          "beforeend",
+          `
+          <div style="margin-top:12px;">
+            <div style="font-size:12px; font-weight:650; color:var(--text-primary); margin-bottom:6px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <span>已到期大额巨鲸去向监控（近 72h · 路径 A/B/C 自动追踪）</span>
+              <span class="mono" style="font-size:10.5px; color:var(--text-muted);">≥50K HYPE</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>地址 / 到期</th>
+                    <th>判定路径</th>
+                    <th class="num">已解锁 (HYPE)</th>
+                    <th>链上实时动作明细</th>
+                  </tr>
+                </thead>
+                <tbody>${postRows}</tbody>
+              </table>
+            </div>
+          </div>
+          `
+        );
+      }
     }
 
     function renderModule5Unlocks(m) {
@@ -2982,21 +3084,22 @@
         // Fall through to static live_data.json or direct browser CORS APIs
       }
 
-      // 2) Static snapshot fallback (./live_data.json) when not forcing fresh pull
-      if (!forceRefresh) {
-        try {
-          const res = await fetch("live_data.json");
-          if (res.ok) {
-            const json = await res.json();
-            if (json && json.meta) {
-              selector.value = "live";
-              renderDashboard(json);
-              return true;
+      // 2) Static cloud/local snapshot (./live_data.json) with cache-busting
+      try {
+        const res = await fetch(`live_data.json?t=${Date.now()}`, { cache: "no-store" });
+        if (res.ok) {
+          const json = await res.json();
+          if (json && json.meta) {
+            selector.value = "live";
+            renderDashboard(json);
+            if (forceRefresh) {
+              showToast(`已加载最新云端快照：${json.meta.asOf}（云端每 6h 自动更新）`);
             }
+            return true;
           }
-        } catch (_) {
-          // Fall through
         }
+      } catch (_) {
+        // Fall through to direct browser CORS APIs if no snapshot exists
       }
 
       // 3) Standalone browser direct public API pull — NEVER mixes MOCK_DATA!

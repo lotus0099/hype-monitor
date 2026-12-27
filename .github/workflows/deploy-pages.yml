@@ -1,0 +1,57 @@
+name: Fetch Live Data & Deploy GitHub Pages
+
+on:
+  # Every 6 hours starting 08:00 Beijing Time (UTC+8): 08:00, 14:00, 20:00, 02:00 CST
+  schedule:
+    - cron: "0 0,6,12,18 * * *"
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch latest HYPE live data
+        run: python3 fetch_live_data.py live_data.json
+
+      - name: Stage static site artifacts
+        run: |
+          mkdir -p _site
+          cp index.html _site/index.html
+          cp live_data.json _site/live_data.json
+          cp -r evals _site/evals
+          touch _site/.nojekyll
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
