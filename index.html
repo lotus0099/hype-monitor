@@ -103,8 +103,38 @@
       color: var(--text-secondary);
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: 10px;
       margin-top: 2px;
+    }
+
+    .meta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 1px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 500;
+      border: 1px solid var(--border-subtle);
+      background: rgba(148, 163, 184, 0.08);
+      color: var(--text-secondary);
+      cursor: default;
+    }
+    .meta-pill.ok {
+      border-color: rgba(16, 185, 129, 0.35);
+      background: rgba(16, 185, 129, 0.12);
+      color: #34d399;
+    }
+    .meta-pill.warn {
+      border-color: rgba(245, 158, 11, 0.4);
+      background: rgba(245, 158, 11, 0.14);
+      color: #fbbf24;
+    }
+    .meta-pill.err {
+      border-color: rgba(239, 68, 68, 0.45);
+      background: rgba(239, 68, 68, 0.14);
+      color: #f87171;
     }
 
     .toolbar {
@@ -776,6 +806,8 @@
             <span id="metaSource">Data Pending / Unavailable</span>
             <span>·</span>
             <span>快照时间: <span id="metaAsOf" class="mono">Data Pending / Unavailable</span></span>
+            <span id="metaFreshness" class="meta-pill" hidden></span>
+            <span id="metaHealth" class="meta-pill" hidden></span>
           </div>
         </div>
       </div>
@@ -1892,7 +1924,10 @@
           asOf: typeof meta.asOf === "string" && meta.asOf ? meta.asOf : null,
           source: typeof meta.source === "string" && meta.source ? meta.source : "Unknown Source",
           currency: typeof meta.currency === "string" && meta.currency ? meta.currency : "USD",
-          etfMeta: meta.etfMeta && typeof meta.etfMeta === "object" ? meta.etfMeta : null
+          etfMeta: meta.etfMeta && typeof meta.etfMeta === "object" ? meta.etfMeta : null,
+          sourceHealth: meta.sourceHealth && typeof meta.sourceHealth === "object" ? meta.sourceHealth : null,
+          fetchErrors: meta.fetchErrors && typeof meta.fetchErrors === "object" ? meta.fetchErrors : null,
+          serveNotice: typeof meta.serveNotice === "string" && meta.serveNotice ? meta.serveNotice : null
         },
         market: {
           priceUsd: spotPriceUsd,
@@ -2064,9 +2099,92 @@
     // =========================================================================
     // 4. MODULE RENDERERS (Strictly Bound to calcTokenomicsMetrics Output)
     // =========================================================================
+    function renderFreshnessAndHealth(m) {
+      const freshEl = document.getElementById("metaFreshness");
+      const healthEl = document.getElementById("metaHealth");
+      if (!freshEl || !healthEl || !m || !m.meta) return;
+
+      const isLive = /PRODUCTION LIVE|LIVE/i.test(m.meta.source || "");
+      const tsMs = m.meta.asOf && Number.isFinite(Date.parse(m.meta.asOf)) ? Date.parse(m.meta.asOf) : null;
+
+      if (!tsMs) {
+        freshEl.hidden = false;
+        freshEl.className = "meta-pill warn";
+        freshEl.textContent = "时间戳缺失";
+        freshEl.title = "缺少 meta.asOf，无法验证快照新鲜度";
+      } else if (!isLive) {
+        freshEl.hidden = false;
+        freshEl.className = "meta-pill";
+        freshEl.textContent = "演示/样本快照";
+        freshEl.title = `静态样本时间：${m.meta.asOf}`;
+      } else {
+        const ageMin = Math.max(0, (Date.now() - tsMs) / 60000);
+        let label = "刚刚更新";
+        let cls = "ok";
+        if (ageMin >= 120) {
+          label = `已过期 · ${(ageMin / 60).toFixed(1)}h 前`;
+          cls = "err";
+        } else if (ageMin >= 30) {
+          label = `较旧 · ${Math.round(ageMin)}m 前`;
+          cls = "warn";
+        } else if (ageMin >= 1) {
+          label = `${Math.round(ageMin)}m 前更新`;
+          cls = "ok";
+        }
+        if (m.meta.serveNotice) {
+          cls = "warn";
+          label = `${label} (缓存回退)`;
+        }
+        freshEl.hidden = false;
+        freshEl.className = `meta-pill ${cls}`;
+        freshEl.textContent = label;
+        freshEl.title = m.meta.serveNotice
+          ? `${m.meta.serveNotice}\n快照 UTC: ${m.meta.asOf}`
+          : `快照 UTC: ${m.meta.asOf}（>30m 标黄，>2h 标红）`;
+      }
+
+      const sh = m.meta.sourceHealth;
+      if (sh && Object.keys(sh).length > 0) {
+        const entries = Object.values(sh).filter(v => v && typeof v === "object");
+        const total = entries.length;
+        const okCount = entries.filter(v => v.status === "ok").length;
+        const staleCount = entries.filter(v => v.status === "stale").length;
+        const errCount = entries.filter(v => v.status === "error").length;
+
+        let cls = "ok";
+        let text = `数据源 ${okCount}/${total} 正常`;
+        if (errCount > 0) {
+          cls = errCount >= Math.ceil(total / 2) ? "err" : "warn";
+          text = `数据源 ${okCount}/${total} · ${errCount} 项异常`;
+        } else if (staleCount > 0) {
+          cls = "warn";
+          text = `数据源 ${okCount}/${total} · ${staleCount} 项滞后`;
+        }
+        healthEl.hidden = false;
+        healthEl.className = `meta-pill ${cls}`;
+        healthEl.textContent = text;
+        healthEl.title = entries.map(v => {
+          const icon = v.status === "ok" ? "✓" : v.status === "stale" ? "!" : "✕";
+          const lat = Number.isFinite(v.latencyMs) ? ` (${v.latencyMs}ms)` : "";
+          const dt = v.latestDataAt ? ` · 最新:${v.latestDataAt}` : "";
+          const er = v.error ? ` · ${v.error}` : "";
+          return `${icon} ${v.label || "Source"}${dt}${lat}${er}`;
+        }).join("\n");
+      } else if (m.meta.fetchErrors && Object.keys(m.meta.fetchErrors).length > 0) {
+        const n = Object.keys(m.meta.fetchErrors).length;
+        healthEl.hidden = false;
+        healthEl.className = "meta-pill warn";
+        healthEl.textContent = `${n} 个源抓取异常`;
+        healthEl.title = Object.entries(m.meta.fetchErrors).map(([k, v]) => `✕ ${k}: ${v}`).join("\n");
+      } else {
+        healthEl.hidden = true;
+      }
+    }
+
     function renderHeaderAndMarket(m) {
       document.getElementById("metaSource").textContent = m.meta.source;
       document.getElementById("metaAsOf").textContent = m.meta.asOf || PENDING_TEXT;
+      renderFreshnessAndHealth(m);
 
       const setTicker = (id, valHtml, cls = "") => {
         const el = document.getElementById(id);
@@ -3124,6 +3242,11 @@
         renderDashboard(MOCK_DATA);
       }
     })();
+
+    // Keep relative freshness badge accurate while tab stays open
+    setInterval(() => {
+      if (latestMetrics) renderFreshnessAndHealth(latestMetrics);
+    }, 60000);
   </script>
 </body>
 </html>

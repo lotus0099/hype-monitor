@@ -31,6 +31,8 @@ import json
 import os
 import re
 import sys
+import threading
+import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -50,7 +52,7 @@ CUSTOM_ENTITY_LABELS = {
 }
 
 
-def http_request(url, payload=None, headers=None, timeout=20):
+def http_request(url, payload=None, headers=None, timeout=12, retries=2):
     hdrs = {"User-Agent": UA}
     if headers:
         hdrs.update(headers)
@@ -58,9 +60,56 @@ def http_request(url, payload=None, headers=None, timeout=20):
     if payload is not None:
         body = json.dumps(payload).encode("utf-8")
         hdrs.setdefault("Content-Type", "application/json")
-    req = urllib.request.Request(url, data=body, headers=hdrs)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return resp.read().decode("utf-8", errors="replace")
+
+    last_exc = None
+    for attempt in range(retries + 1):
+        req = urllib.request.Request(url, data=body, headers=hdrs)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return resp.read().decode("utf-8", errors="replace")
+        except urllib.error.HTTPError as exc:
+            last_exc = exc
+            # Only retry rate-limit (429) or transient 5xx responses
+            if exc.code not in (429, 500, 502, 503, 504) or attempt >= retries:
+                raise
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            last_exc = exc
+            if attempt >= retries:
+                raise
+        time.sleep(0.8 * (2**attempt))
+    raise last_exc
+
+
+def write_json_atomic(path, payload):
+    """Write JSON atomically via temp file + fsync + os.replace; reject NaN/Infinity."""
+    serialized = json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+    parent = os.path.dirname(os.path.abspath(path)) or "."
+    tmp_path = os.path.join(
+        parent,
+        f".{os.path.basename(path)}.tmp.{os.getpid()}.{threading.get_ident()}",
+    )
+    try:
+        with open(tmp_path, "w", encoding="utf-8") as f:
+            f.write(serialized)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, path)
+    finally:
+        if os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
+
+
+def _date_lag_days(date_str, now_utc):
+    if not isinstance(date_str, str) or len(date_str) < 10:
+        return None
+    try:
+        d = datetime.date.fromisoformat(date_str[:10])
+        return (now_utc.date() - d).days
+    except ValueError:
+        return None
 
 
 def safe_float(val):
@@ -86,16 +135,22 @@ def fetch_hyperliquid_market():
             oi_coins = safe_float(c.get("openInterest"))
             funding_1h = safe_float(c.get("funding"))
             vol_24h = safe_float(c.get("dayNtlVlm"))
+            if mark_px is None or mark_px <= 0 or mark_px > 1_000_000:
+                raise ValueError(f"Invalid HYPE markPx from Hyperliquid: {mark_px}")
+            if oi_coins is not None and oi_coins < 0:
+                oi_coins = None
+            if vol_24h is not None and vol_24h < 0:
+                vol_24h = None
             chg_pct = (
                 round(((mark_px - prev_px) / prev_px) * 100, 4)
-                if mark_px is not None and prev_px and prev_px > 0
+                if prev_px and prev_px > 0
                 else None
             )
             return {
-                "priceUsd": round(mark_px, 4) if mark_px is not None else None,
+                "priceUsd": round(mark_px, 4),
                 "priceChange24hPct": chg_pct,
                 "openInterestUsd": round(oi_coins * mark_px, 2)
-                if oi_coins is not None and mark_px is not None
+                if oi_coins is not None
                 else None,
                 "fundingRate8hPct": round(funding_1h * 8 * 100, 6)
                 if funding_1h is not None
@@ -109,14 +164,33 @@ def fetch_hyperliquid_token_details():
     raw = http_request(
         "https://api.hyperliquid.xyz/info",
         {"type": "tokenDetails", "tokenId": HYPE_TOKEN_ID},
-        timeout=25,
+        timeout=15,
     )
     j = json.loads(raw)
+    max_supply = safe_float(j.get("maxSupply"))
+    total_supply = safe_float(j.get("totalSupply"))
+    circ_supply = safe_float(j.get("circulatingSupply"))
+    spot_px = safe_float(j.get("markPx"))
+
+    if max_supply is not None and max_supply <= 0:
+        max_supply = None
+    if total_supply is not None and total_supply <= 0:
+        total_supply = None
+    if circ_supply is not None and (
+        circ_supply <= 0 or (total_supply is not None and circ_supply > total_supply * 1.01)
+    ):
+        circ_supply = None
+    if spot_px is not None and (spot_px <= 0 or spot_px > 1_000_000):
+        spot_px = None
+
+    if total_supply is None and max_supply is None and circ_supply is None:
+        raise ValueError("Invalid tokenDetails supply fields from Hyperliquid")
+
     return {
-        "maxSupply": safe_float(j.get("maxSupply")),
-        "totalSupply": safe_float(j.get("totalSupply")),
-        "l1CirculatingSupply": safe_float(j.get("circulatingSupply")),
-        "spotMarkPx": safe_float(j.get("markPx")),
+        "maxSupply": max_supply,
+        "totalSupply": total_supply,
+        "l1CirculatingSupply": circ_supply,
+        "spotMarkPx": spot_px,
     }
 
 
@@ -129,7 +203,7 @@ def fetch_hyperliquid_daily_prices(days=200):
             "type": "candleSnapshot",
             "req": {"coin": "HYPE", "interval": "1d", "startTime": start_ms, "endTime": now_ms},
         },
-        timeout=20,
+        timeout=12,
     )
     candles = json.loads(raw)
     by_date = {}
@@ -138,21 +212,23 @@ def fetch_hyperliquid_daily_prices(days=200):
         close_px = safe_float(c.get("c"))
         high_px = safe_float(c.get("h"))
         low_px = safe_float(c.get("l"))
-        if ts is None or close_px is None:
+        if ts is None or close_px is None or close_px <= 0 or close_px > 1_000_000:
             continue
         dt = datetime.datetime.fromtimestamp(ts / 1000, datetime.timezone.utc).strftime("%Y-%m-%d")
         typical = (
             round((high_px + low_px + close_px) / 3.0, 4)
-            if high_px is not None and low_px is not None
+            if high_px is not None and low_px is not None and high_px > 0 and low_px > 0
             else close_px
         )
         by_date[dt] = {"close": close_px, "typical": typical}
+    if not by_date:
+        raise ValueError("Empty daily candleSnapshot from Hyperliquid")
     return by_date
 
 
 def fetch_defillama_fees(data_type):
     url = f"https://api.llama.fi/summary/fees/hyperliquid?dataType={data_type}"
-    raw = http_request(url, timeout=25)
+    raw = http_request(url, timeout=15)
     j = json.loads(raw)
     chart = j.get("totalDataChart", [])
     result = {}
@@ -160,8 +236,12 @@ def fetch_defillama_fees(data_type):
         if not isinstance(item, list) or len(item) < 2:
             continue
         ts, val = item[0], safe_float(item[1])
+        if val is not None and val < 0:
+            val = None
         dt = datetime.datetime.fromtimestamp(ts, datetime.timezone.utc).strftime("%Y-%m-%d")
         result[dt] = val
+    if not result:
+        raise ValueError(f"Empty totalDataChart from DefiLlama ({data_type})")
     return result
 
 
@@ -199,19 +279,23 @@ def fetch_cryptoetf_hype():
 
 
 def fetch_hypurrscan_unstaking():
-    q_raw = http_request("https://api.hypurrscan.io/unstakingQueue", timeout=25)
+    q_raw = http_request("https://api.hypurrscan.io/unstakingQueue", timeout=15)
     queue = json.loads(q_raw)
+    if not isinstance(queue, list):
+        raise ValueError("Unexpected unstakingQueue response shape from Hypurrscan")
     aliases = {}
     try:
-        a_raw = http_request("https://api.hypurrscan.io/globalAliases", timeout=15)
-        aliases = json.loads(a_raw)
+        a_raw = http_request("https://api.hypurrscan.io/globalAliases", timeout=10, retries=1)
+        parsed_aliases = json.loads(a_raw)
+        if isinstance(parsed_aliases, dict):
+            aliases = parsed_aliases
     except Exception:
         aliases = {}
     return queue, aliases
 
 
 def fetch_hyperliquid_staking_emission():
-    raw = http_request("https://api.hyperliquid.xyz/info", {"type": "validatorSummaries"}, timeout=20)
+    raw = http_request("https://api.hyperliquid.xyz/info", {"type": "validatorSummaries"}, timeout=12)
     validators = json.loads(raw)
     if not isinstance(validators, list) or not validators:
         return None
@@ -247,6 +331,8 @@ def fetch_hyperliquid_staking_emission():
         return None
 
     apr_pct = (weighted_gross_apr_sum / weighted_stake_hype) * 100.0
+    if apr_pct <= 0 or apr_pct >= 100:
+        raise ValueError(f"Out-of-range PoS APR computed from validatorSummaries: {apr_pct}")
     daily_hype = (total_staked_hype * (apr_pct / 100.0)) / 365.0
     return {
         "dailyHype": round(daily_hype, 2),
@@ -257,18 +343,25 @@ def fetch_hyperliquid_staking_emission():
 
 
 def fetch_defillama_unlocks():
-    html = http_request("https://defillama.com/unlocks/hyperliquid", timeout=25)
+    html = http_request("https://defillama.com/unlocks/hyperliquid", timeout=15)
     m = re.search(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', html)
     if not m:
-        return None
+        raise ValueError("Missing __NEXT_DATA__ script in DefiLlama unlocks page (layout may have changed)")
     nd = json.loads(m.group(1))
     pp = nd.get("props", {}).get("pageProps", {})
     emissions = pp.get("emissions", {})
     market_data = pp.get("initialTokenMarketData", {})
+    events = emissions.get("events", [])
+    circ_float = safe_float(market_data.get("circSupply"))
+    max_supply = safe_float(market_data.get("maxSupply"))
+    if circ_float is not None and (circ_float <= 0 or (max_supply and circ_float > max_supply * 1.01)):
+        circ_float = None
+    if not isinstance(events, list) or not events:
+        raise ValueError("Empty unlocks events parsed from DefiLlama unlocks page")
     return {
-        "events": emissions.get("events", []),
-        "circSupplyFloat": safe_float(market_data.get("circSupply")),
-        "maxSupply": safe_float(market_data.get("maxSupply")),
+        "events": events,
+        "circSupplyFloat": circ_float,
+        "maxSupply": max_supply,
     }
 
 
@@ -291,13 +384,21 @@ def fetch_all():
 
     results = {}
     errors = {}
+    latencies = {}
+
+    def _run_timed(fn):
+        t0 = time.monotonic()
+        val = fn()
+        return val, round((time.monotonic() - t0) * 1000)
+
     with ThreadPoolExecutor(max_workers=9) as pool:
-        futures = {k: pool.submit(fn) for k, fn in tasks.items()}
+        futures = {k: pool.submit(_run_timed, fn) for k, fn in tasks.items()}
         for k, fut in futures.items():
             try:
-                results[k] = fut.result()
+                results[k], latencies[k] = fut.result()
             except Exception as exc:
                 results[k] = None
+                latencies[k] = None
                 errors[k] = str(exc)
 
     market = results["market"]
@@ -327,17 +428,24 @@ def fetch_all():
 
     protocol_revenue_30d = None
     if isinstance(fees_map, dict) and fees_map:
-        sorted_fee_dates = sorted(fees_map.keys())[-30:]
+        # Exclude today's unsettled UTC row if DefiLlama reports 0.0 placeholder
+        valid_fee_dates = [
+            d for d in sorted(fees_map.keys()) if not (d >= today_str and (fees_map[d] is None or fees_map[d] == 0.0))
+        ][-30:]
         protocol_revenue_30d = [
             {"date": d, "feeRevenueUsd": round(fees_map[d], 2) if fees_map[d] is not None else None}
-            for d in sorted_fee_dates
+            for d in valid_fee_dates
         ]
 
     buybacks_30d = None
     if isinstance(holders_rev_map, dict) and holders_rev_map:
-        sorted_bb_dates = sorted(holders_rev_map.keys())[-30:]
+        valid_bb_dates = [
+            d
+            for d in sorted(holders_rev_map.keys())
+            if not (d >= today_str and (holders_rev_map[d] is None or holders_rev_map[d] == 0.0))
+        ][-30:]
         buybacks_30d = []
-        for d in sorted_bb_dates:
+        for d in valid_bb_dates:
             usd_val = holders_rev_map[d]
             px = lookup_price(d)
             if usd_val is not None and px and px > 0:
@@ -560,6 +668,9 @@ def fetch_all():
 
     total_supply = token_details.get("totalSupply") or token_details.get("maxSupply")
     circ_supply = circ_supply_float or token_details.get("l1CirculatingSupply")
+    if circ_supply is not None and total_supply is not None and circ_supply > total_supply * 1.01:
+        errors["supplySanity"] = f"circulatingSupply ({circ_supply}) exceeds totalSupply ({total_supply})"
+        circ_supply = token_details.get("l1CirculatingSupply")
 
     staking_emission = results["stakingEmission"] or {
         "dailyHype": None,
@@ -568,9 +679,78 @@ def fetch_all():
         "sourceMode": "fallback",
     }
 
+    as_of_iso = now_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def _latest_valid_date(rows, val_key):
+        if not rows:
+            return None
+        valid = [r.get("date") for r in rows if r.get("date") and r.get(val_key) is not None]
+        return max(valid) if valid else None
+
+    def _build_health(label, ok, latest_at, err_key, max_lag_days=None):
+        err = errors.get(err_key)
+        if not ok:
+            return {
+                "label": label,
+                "status": "error",
+                "latestDataAt": None,
+                "latencyMs": latencies.get(err_key),
+                "error": err or "Unavailable / validation failed",
+            }
+        status = "ok"
+        if max_lag_days is not None and latest_at:
+            lag = _date_lag_days(latest_at, now_utc)
+            if lag is not None and lag > max_lag_days:
+                status = "stale"
+                err = f"Latest data date {latest_at} lags by {lag}d"
+        return {
+            "label": label,
+            "status": status,
+            "latestDataAt": latest_at,
+            "latencyMs": latencies.get(err_key),
+            "error": err,
+        }
+
+    latest_bb_date = _latest_valid_date(buybacks_30d, "usdValue")
+    latest_fee_date = _latest_valid_date(protocol_revenue_30d, "feeRevenueUsd")
+    latest_etf_date = _latest_valid_date(etf_flows, "netFlowUsd")
+    latest_unlock_month = (
+        max(
+            (r["month"] for r in (unlocks_monthly_6m or []) if r.get("claimedHype") is not None),
+            default=None,
+        )
+        if unlocks_monthly_6m
+        else None
+    )
+
+    source_health = {
+        "hyperliquidMarket": _build_health("Hyperliquid 盘口行情", bool(market), as_of_iso, "market"),
+        "hyperliquidToken": _build_health(
+            "Hyperliquid 供给链上数据", bool(results["tokenDetails"]), as_of_iso, "tokenDetails"
+        ),
+        "hyperliquidStaking": _build_health(
+            "Hyperliquid PoS 质押通胀", bool(results["stakingEmission"]), as_of_iso, "stakingEmission"
+        ),
+        "defillamaBuybacks": _build_health(
+            "DefiLlama 回购销毁", bool(buybacks_30d), latest_bb_date, "dailyHoldersRevenue", max_lag_days=2
+        ),
+        "defillamaFees": _build_health(
+            "DefiLlama 协议收入", bool(protocol_revenue_30d), latest_fee_date, "dailyFees", max_lag_days=2
+        ),
+        "hypurrscanUnstaking": _build_health(
+            "Hypurrscan 解质押队列", bool(unstaking), as_of_iso, "hypurrscanUnstaking"
+        ),
+        "defillamaUnlocks": _build_health(
+            "DefiLlama 解锁追踪", bool(unlocks_monthly_6m), latest_unlock_month, "defillamaUnlocks"
+        ),
+        "cryptoEtf": _build_health(
+            "CryptoETF 现货流向", bool(etf_flows), latest_etf_date, "cryptoEtf", max_lag_days=5
+        ),
+    }
+
     payload = {
         "meta": {
-            "asOf": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "asOf": as_of_iso,
             "source": "PRODUCTION LIVE: " + (" + ".join(active_sources) if active_sources else "Unavailable"),
             "currency": "USD",
             "totalSupplyHype": round(total_supply, 2) if total_supply else None,
@@ -579,6 +759,7 @@ def fetch_all():
             if token_details.get("l1CirculatingSupply")
             else None,
             "etfMeta": etf_meta,
+            "sourceHealth": source_health,
             "fetchErrors": errors if errors else None,
         },
         "market": market,
@@ -598,9 +779,7 @@ def main():
     if payload["meta"]["source"].endswith("Unavailable"):
         print("Error: All upstream sources failed; preserving existing snapshot.", file=sys.stderr)
         sys.exit(1)
-    with open(out_path, "w", encoding="utf-8") as f:
-        json.dump(payload, f, indent=2, ensure_ascii=False)
-        f.write("\n")
+    write_json_atomic(out_path, payload)
 
     # Print audit summary
     bb_hype = sum(x["hypeAmount"] for x in (payload["buybacks30d"] or []) if x["hypeAmount"] is not None)

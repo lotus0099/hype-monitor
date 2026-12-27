@@ -1,35 +1,93 @@
 {
   "meta": {
-    "asOf": "2026-12-26T09:57:12Z",
+    "asOf": "2026-12-27T13:17:25Z",
     "source": "PRODUCTION LIVE: Hyperliquid Public Node + DefiLlama + CryptoETF.today + Hypurrscan",
     "currency": "USD",
-    "totalSupplyHype": 998511748.9,
-    "circulatingSupplyHype": 235051164.28,
-    "l1CirculatingSupplyHype": 300397041.78,
+    "totalSupplyHype": 998508813.87,
+    "circulatingSupplyHype": 235018749.7,
+    "l1CirculatingSupplyHype": 300399656.58,
     "etfMeta": {
       "asOf": "2026-12-24",
       "netAssetsUsd": 325217847.0,
       "coinsHeld": 4734037.983,
-      "supplyPct": 2.0139633337430114,
+      "supplyPct": 2.014263282473794,
       "funds": [
         "HYPG",
         "BHYP",
         "THYP"
       ]
     },
+    "sourceHealth": {
+      "hyperliquidMarket": {
+        "label": "Hyperliquid 盘口行情",
+        "status": "ok",
+        "latestDataAt": "2026-12-27T13:17:25Z",
+        "latencyMs": 2834,
+        "error": null
+      },
+      "hyperliquidToken": {
+        "label": "Hyperliquid 供给链上数据",
+        "status": "ok",
+        "latestDataAt": "2026-12-27T13:17:25Z",
+        "latencyMs": 4408,
+        "error": null
+      },
+      "hyperliquidStaking": {
+        "label": "Hyperliquid PoS 质押通胀",
+        "status": "ok",
+        "latestDataAt": "2026-12-27T13:17:25Z",
+        "latencyMs": 2477,
+        "error": null
+      },
+      "defillamaBuybacks": {
+        "label": "DefiLlama 回购销毁",
+        "status": "ok",
+        "latestDataAt": "2026-12-26",
+        "latencyMs": 2870,
+        "error": null
+      },
+      "defillamaFees": {
+        "label": "DefiLlama 协议收入",
+        "status": "ok",
+        "latestDataAt": "2026-12-27",
+        "latencyMs": 2882,
+        "error": null
+      },
+      "hypurrscanUnstaking": {
+        "label": "Hypurrscan 解质押队列",
+        "status": "ok",
+        "latestDataAt": "2026-12-27T13:17:25Z",
+        "latencyMs": 6234,
+        "error": null
+      },
+      "defillamaUnlocks": {
+        "label": "DefiLlama 解锁追踪",
+        "status": "ok",
+        "latestDataAt": "2026-12",
+        "latencyMs": 3317,
+        "error": null
+      },
+      "cryptoEtf": {
+        "label": "CryptoETF 现货流向",
+        "status": "ok",
+        "latestDataAt": "2026-12-25",
+        "latencyMs": 4218,
+        "error": null
+      }
+    },
     "fetchErrors": null
   },
   "market": {
-    "priceUsd": 68.986,
-    "priceChange24hPct": -1.6733,
-    "openInterestUsd": 1306508893.1,
+    "priceUsd": 69.1169,
+    "priceChange24hPct": -0.6955,
+    "openInterestUsd": 1316313538.02,
     "fundingRate8hPct": 0.01,
-    "volume24hUsd": 136145891.83
+    "volume24hUsd": 81234833.19
   },
   "stakingEmission": {
-    "dailyHype": 26893.64,
-    "totalStakedHype": 438183999.65,
-    "aprPct": 2.2402,
+    "dailyHype": 26896.07,
+    "totalStakedHype": 438262239.38,
+    "aprPct": 2.24,
     "sourceMode": "live"
   },
   "buybacks30d": [
@@ -209,17 +267,12 @@
     },
     {
       "date": "2026-12-26",
-      "hypeAmount": 0.0,
-      "usdValue": 0.0,
-      "avgPriceUsd": 69.1933
+      "hypeAmount": 19126.93,
+      "usdValue": 1328658.0,
+      "avgPriceUsd": 69.4653
     }
   ],
   "etfFlows": [
-    {
-      "date": "2026-11-26",
-      "netFlowUsd": 0.0,
-      "netFlowHype": 0.0
-    },
     {
       "date": "2026-11-27",
       "netFlowUsd": -1000000.0,
@@ -364,13 +417,14 @@
       "date": "2026-12-25",
       "netFlowUsd": 0.0,
       "netFlowHype": 0.0
+    },
+    {
+      "date": "2026-12-26",
+      "netFlowUsd": null,
+      "netFlowHype": null
     }
   ],
   "protocolRevenue30d": [
-    {
-      "date": "2026-11-27",
-      "feeRevenueUsd": 3694053.0
-    },
     {
       "date": "2026-11-28",
       "feeRevenueUsd": 1591374.0
@@ -485,61 +539,59 @@
     },
     {
       "date": "2026-12-26",
-      "feeRevenueUsd": 54280.0
+      "feeRevenueUsd": 1739574.0
+    },
+    {
+      "date": "2026-12-27",
+      "feeRevenueUsd": 54775.0
     }
   ],
   "unstaking": {
     "schedule7d": [
       {
-        "date": "2026-12-26",
-        "hypeAmount": 564262.19,
-        "usdValue": 38926191.44,
-        "whaleCount": 3
-      },
-      {
         "date": "2026-12-27",
-        "hypeAmount": 14493.91,
-        "usdValue": 999876.88,
+        "hypeAmount": 5595.06,
+        "usdValue": 386713.2,
         "whaleCount": 0
       },
       {
         "date": "2026-12-28",
         "hypeAmount": 544940.76,
-        "usdValue": 37593283.27,
+        "usdValue": 37664616.01,
         "whaleCount": 5
       },
       {
         "date": "2026-12-29",
         "hypeAmount": 357483.49,
-        "usdValue": 24661356.04,
+        "usdValue": 24708150.63,
         "whaleCount": 2
       },
       {
         "date": "2026-12-30",
         "hypeAmount": 57021.28,
-        "usdValue": 3933670.02,
+        "usdValue": 3941134.11,
         "whaleCount": 2
       },
       {
         "date": "2026-12-31",
         "hypeAmount": 1146580.42,
-        "usdValue": 79097996.85,
+        "usdValue": 79248084.23,
         "whaleCount": 6
       },
       {
         "date": "2027-01-01",
         "hypeAmount": 22523.29,
-        "usdValue": 1553791.68,
+        "usdValue": 1556739.98,
         "whaleCount": 1
+      },
+      {
+        "date": "2027-01-02",
+        "hypeAmount": 20252.86,
+        "usdValue": 1399814.9,
+        "whaleCount": 0
       }
     ],
     "whales": [
-      {
-        "address": "0x980a88234fd755cc40a2edc2ab2bf41ffc33a16a",
-        "amountHype": 510227.22,
-        "unlockTimestamp": "2026-12-26T21:49:56Z",
-        "label": "On-Chain Staker"
-      },
       {
         "address": "0x393d0b87ed38fc779fd9611144ae649ba6082109",
         "amountHype": 269581.62,
@@ -605,6 +657,12 @@
         "amountHype": 36295.24,
         "unlockTimestamp": "2026-12-30T09:35:19Z",
         "label": "On-Chain Staker"
+      },
+      {
+        "address": "0xc15dc0b4223b05588a257e48ed129fb59c6eb7e3",
+        "amountHype": 33000.0,
+        "unlockTimestamp": "2026-12-28T09:26:31Z",
+        "label": "Bitvavo 1"
       }
     ]
   },
@@ -649,7 +707,7 @@
       "nominalUnlockHype": 9916667,
       "claimedHype": 60000.0,
       "estimatedSellHype": 60000.0,
-      "avgPriceUsd": 63.94
+      "avgPriceUsd": 64.15
     }
   ]
 }
