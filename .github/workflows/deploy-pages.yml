@@ -1,9 +1,9 @@
 name: Fetch Live Data & Deploy GitHub Pages
 
 on:
-  # Every 6 hours starting 08:00 Beijing Time (UTC+8): 08:00, 14:00, 20:00, 02:00 CST
+  # Every 2 hours at off-peak minute :23 UTC to avoid GitHub Actions top-of-hour (:00) cron throttling/drops
   schedule:
-    - cron: "0 0,6,12,18 * * *"
+    - cron: "23 */2 * * *"
   workflow_dispatch:
   push:
     branches:
@@ -20,6 +20,7 @@ concurrency:
 
 jobs:
   deploy:
+    timeout-minutes: 15
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -33,10 +34,19 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Fetch latest HYPE live data
+      - name: Fetch latest HYPE live data (with retry)
         env:
           HYPE_SEED_SNAPSHOT_URL: https://lotus0099.github.io/hype-monitor/live_data.json
-        run: python3 fetch_live_data.py live_data.json
+        run: |
+          for attempt in 1 2 3; do
+            if python3 fetch_live_data.py live_data.json; then
+              python3 -c 'import json; d=json.load(open("live_data.json")); assert d.get("meta",{}).get("asOf") and d.get("market"), "invalid snapshot"'
+              exit 0
+            fi
+            echo "Fetch attempt ${attempt} failed; retrying in 15s..."
+            sleep 15
+          done
+          exit 1
 
       - name: Stage static site artifacts
         run: |
@@ -57,3 +67,6 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          timeout: 600000
+          error_count: 15

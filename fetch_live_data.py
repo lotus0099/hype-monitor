@@ -40,7 +40,7 @@ from concurrent.futures import ThreadPoolExecutor
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 HYPE_TOKEN_ID = "0x0d01dc56dcaaca66ad901c959b4011ec"
 HYPEREVM_BRIDGE_ADDR = "0x2222222222222222222222222222222222222222"
-DEFAULT_HYPE_SPOT_PAIRS = {"@107", "@207", "@232", "@255", "HYPE"}
+DEFAULT_HYPE_SPOT_PAIRS = {"@107", "@207", "@232", "@255"}
 # Hyperliquid Core Contributors allocation: 238,000,000 HYPE over 24 monthly vesting windows (~9.9167M/mo ceiling)
 CORE_CONTRIB_NOMINAL_MONTHLY_HYPE = 9916667
 
@@ -426,6 +426,7 @@ def fetch_cryptoetf_hype():
 
 
 def fetch_hype_spot_pairs():
+    """Return spot market coin symbols where HYPE is the base token (excludes HYPE perp)."""
     try:
         raw = http_request("https://api.hyperliquid.xyz/info", {"type": "spotMeta"}, timeout=10, retries=1)
         sm = json.loads(raw)
@@ -433,18 +434,27 @@ def fetch_hype_spot_pairs():
         if not hype_tokens:
             return set(DEFAULT_HYPE_SPOT_PAIRS)
         hype_idx = hype_tokens[0].get("index")
-        pairs = {u["name"] for u in (sm.get("universe") or []) if hype_idx in (u.get("tokens") or []) and u.get("name")}
-        return pairs | {"HYPE"} if pairs else set(DEFAULT_HYPE_SPOT_PAIRS)
+        pairs = {
+            u["name"]
+            for u in (sm.get("universe") or [])
+            if isinstance(u.get("tokens"), list)
+            and len(u["tokens"]) >= 2
+            and u["tokens"][0] == hype_idx
+            and u.get("name")
+        }
+        return pairs if pairs else set(DEFAULT_HYPE_SPOT_PAIRS)
     except Exception:
         return set(DEFAULT_HYPE_SPOT_PAIRS)
 
 
-def _inspect_single_post_unlock_whale(entry, hype_pairs, aliases):
+def _inspect_single_post_unlock_whale(entry, hype_pairs, aliases, now_ms=None):
     addr = entry["user"]
     addr_lower = addr.lower()
     unlocked_hype = round(entry["amt"], 2)
     min_ms = int(entry["min_t"])
     max_ms = int(entry["max_t"])
+    if now_ms is None:
+        now_ms = int(datetime.datetime.now(datetime.timezone.utc).timestamp() * 1000)
     unlock_iso = datetime.datetime.fromtimestamp(max_ms / 1000, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     label = (
         CUSTOM_ENTITY_LABELS.get(addr_lower)
@@ -499,6 +509,39 @@ def _inspect_single_post_unlock_whale(entry, hype_pairs, aliases):
             "error": str(exc),
         }
 
+    # Supplementary TWAP slice fills & perp short hedge checks (non-fatal if transient error)
+    twap_fills = []
+    try:
+        twap_raw = http_request(
+            "https://api.hyperliquid.xyz/info",
+            {"type": "userTwapSliceFills", "user": addr},
+            timeout=10,
+            retries=1,
+        )
+        parsed_twap = json.loads(twap_raw)
+        if isinstance(parsed_twap, list):
+            twap_fills = parsed_twap
+    except Exception:
+        twap_fills = []
+
+    perp_short_hype = 0.0
+    try:
+        ch_raw = http_request(
+            "https://api.hyperliquid.xyz/info",
+            {"type": "clearinghouseState", "user": addr},
+            timeout=10,
+            retries=1,
+        )
+        ch_state = json.loads(ch_raw)
+        for ap in (ch_state.get("assetPositions") or []):
+            pos = (ap or {}).get("position") or {}
+            if pos.get("coin") == "HYPE":
+                szi = safe_float(pos.get("szi"))
+                if szi is not None and szi < 0:
+                    perp_short_hype += abs(szi)
+    except Exception:
+        perp_short_hype = 0.0
+
     spot = json.loads(spot_raw)
     orders = json.loads(orders_raw)
     fills = json.loads(fills_raw)
@@ -522,6 +565,7 @@ def _inspect_single_post_unlock_whale(entry, hype_pairs, aliases):
 
     sold_hype = 0.0
     sold_ntl = 0.0
+    seen_fill_keys = set()
     for f in (fills if isinstance(fills, list) else []):
         if not isinstance(f, dict):
             continue
@@ -529,9 +573,38 @@ def _inspect_single_post_unlock_whale(entry, hype_pairs, aliases):
             sz = safe_float(f.get("sz")) or 0.0
             px = safe_float(f.get("px")) or 0.0
             if sz > 0:
+                fk = f.get("tid") or (f.get("hash"), f.get("time"), f.get("sz"), f.get("px"))
+                seen_fill_keys.add(fk)
                 sold_hype += sz
                 if px > 0:
                     sold_ntl += sz * px
+
+    # Include spot HYPE TWAP slice sells (Hyperliquid omits TWAP slices from userFillsByTime)
+    active_twap_ids = set()
+    active_twap_cutoff_ms = now_ms - 20 * 60 * 1000
+    for tf in twap_fills:
+        if not isinstance(tf, dict):
+            continue
+        fill = tf.get("fill")
+        if not isinstance(fill, dict):
+            continue
+        t_ms = safe_float(fill.get("time"))
+        if t_ms is None or t_ms < (min_ms - 60_000):
+            continue
+        if fill.get("coin") in hype_pairs and fill.get("side") == "A":
+            sz = safe_float(fill.get("sz")) or 0.0
+            px = safe_float(fill.get("px")) or 0.0
+            if sz > 0:
+                fk = fill.get("tid") or (fill.get("hash"), fill.get("time"), fill.get("sz"), fill.get("px"))
+                if fk not in seen_fill_keys:
+                    seen_fill_keys.add(fk)
+                    sold_hype += sz
+                    if px > 0:
+                        sold_ntl += sz * px
+                if t_ms >= active_twap_cutoff_ms and tf.get("twapId") is not None:
+                    active_twap_ids.add(tf.get("twapId"))
+
+    active_twap_count = len(active_twap_ids)
     sold_avg_px = round(sold_ntl / sold_hype, 4) if sold_hype > 0 and sold_ntl > 0 else None
 
     transferred_out = 0.0
@@ -543,7 +616,7 @@ def _inspect_single_post_unlock_whale(entry, hype_pairs, aliases):
             continue
         delta = ev.get("delta") or {}
         dtype = delta.get("type")
-        if dtype == "spotTransfer" and delta.get("token") == "HYPE":
+        if dtype in ("spotTransfer", "sendAsset", "send") and delta.get("token") == "HYPE":
             amt = safe_float(delta.get("amount")) or 0.0
             sender = str(delta.get("user", "")).lower()
             dest = str(delta.get("destination", ""))
@@ -564,7 +637,10 @@ def _inspect_single_post_unlock_whale(entry, hype_pairs, aliases):
     transfer_total = transferred_out + bridge_out
     threshold = max(1000.0, unlocked_hype * 0.08)
 
-    if sell_pressure >= threshold:
+    if active_twap_count > 0:
+        status = "PATH_A_SELLING"
+        status_text = "TWAP 抛售中"
+    elif sell_pressure >= threshold:
         status = "PATH_A_SELLING"
         status_text = "盘内已卖" if sold_hype >= spot_hold_hype else "挂单抛售"
     elif transfer_total >= threshold:
@@ -573,6 +649,9 @@ def _inspect_single_post_unlock_whale(entry, hype_pairs, aliases):
     elif restaked >= threshold:
         status = "RESTAKED"
         status_text = "回流质押"
+    elif perp_short_hype >= threshold:
+        status = "PATH_A_SELLING"
+        status_text = "合约套保空"
     else:
         status = "HOLDING"
         status_text = "静卧现货"
@@ -586,12 +665,12 @@ def _inspect_single_post_unlock_whale(entry, hype_pairs, aliases):
         "spotHoldHype": round(spot_hold_hype, 2),
         "soldSpotHype": round(sold_hype, 2),
         "soldAvgPriceUsd": sold_avg_px,
-        "activeTwapCount": 0,
+        "activeTwapCount": active_twap_count,
         "transferredOutHype": round(transferred_out, 2),
         "transferDest": transfer_dest,
         "bridgeOutHype": round(bridge_out, 2),
         "restakedHype": round(restaked, 2),
-        "perpShortHype": 0.0,
+        "perpShortHype": round(perp_short_hype, 2),
         "status": status,
         "statusText": status_text,
     }
@@ -646,7 +725,7 @@ def build_post_unlock_watch(queue, aliases, now_ms):
     hype_pairs = fetch_hype_spot_pairs()
     watch_rows = []
     with ThreadPoolExecutor(max_workers=4) as pool:
-        futs = [pool.submit(_inspect_single_post_unlock_whale, t, hype_pairs, aliases) for t in targets]
+        futs = [pool.submit(_inspect_single_post_unlock_whale, t, hype_pairs, aliases, now_ms) for t in targets]
         for fut in futs:
             watch_rows.append(fut.result())
 
@@ -848,16 +927,30 @@ def fetch_all():
     # -------------------------------------------------------------------------
     # 1. Buybacks30d (DefiLlama dailyHoldersRevenue = Assistance Fund buybacks)
     #    & ProtocolRevenue30d (DefiLlama dailyFees)
+    #    Strictly exclude today's incomplete UTC bucket and any unsettled
+    #    trailing yesterday placeholder (0.0 / None) to never fabricate 0.
     # -------------------------------------------------------------------------
     fees_map = results["dailyFees"]
     holders_rev_map = results["dailyHoldersRevenue"]
+    yesterday_str = (now_utc - datetime.timedelta(days=1)).strftime("%Y-%m-%d")
+
+    def _settled_defillama_dates(val_map):
+        settled = []
+        for d in sorted(val_map.keys()):
+            v = val_map[d]
+            if d >= today_str:
+                continue
+            if d >= yesterday_str and (v is None or v <= 0.0):
+                continue
+            settled.append(d)
+        # Also trim any trailing unsettled 0/None row in the last 2 days just in case
+        while settled and settled[-1] >= yesterday_str and (val_map[settled[-1]] is None or val_map[settled[-1]] <= 0.0):
+            settled.pop()
+        return settled[-30:]
 
     protocol_revenue_30d = None
     if isinstance(fees_map, dict) and fees_map:
-        # Exclude today's unsettled UTC row if DefiLlama reports 0.0 placeholder
-        valid_fee_dates = [
-            d for d in sorted(fees_map.keys()) if not (d >= today_str and (fees_map[d] is None or fees_map[d] == 0.0))
-        ][-30:]
+        valid_fee_dates = _settled_defillama_dates(fees_map)
         protocol_revenue_30d = [
             {"date": d, "feeRevenueUsd": round(fees_map[d], 2) if fees_map[d] is not None else None}
             for d in valid_fee_dates
@@ -865,11 +958,7 @@ def fetch_all():
 
     buybacks_30d = None
     if isinstance(holders_rev_map, dict) and holders_rev_map:
-        valid_bb_dates = [
-            d
-            for d in sorted(holders_rev_map.keys())
-            if not (d >= today_str and (holders_rev_map[d] is None or holders_rev_map[d] == 0.0))
-        ][-30:]
+        valid_bb_dates = _settled_defillama_dates(holders_rev_map)
         buybacks_30d = []
         for d in valid_bb_dates:
             usd_val = holders_rev_map[d]
@@ -896,19 +985,44 @@ def fetch_all():
 
     # -------------------------------------------------------------------------
     # 2. ETF Flows (CryptoETF.today MCP: US Spot HYPE ETFs — BHYP, HYPG, THYP)
-    #    Weekends and unclosed current day with 0 are strictly mapped to null
-    #    (never fabricating 0 on non-trading / unclosed days).
+    #    Weekends and unclosed/unreported days with 0 are strictly excluded or
+    #    mapped to null (never fabricating 0 on non-trading / unclosed days).
     # -------------------------------------------------------------------------
     etf_flows = None
     etf_meta = None
     if results["cryptoEtf"]:
         flows_json, holdings_json = results["cryptoEtf"]
+        if holdings_json and isinstance(holdings_json.get("assets"), list) and holdings_json["assets"]:
+            a0 = holdings_json["assets"][0]
+            etf_meta = {
+                "asOf": a0.get("asOf"),
+                "netAssetsUsd": safe_float(a0.get("netAssetsUsd")),
+                "coinsHeld": safe_float(a0.get("coins")),
+                "supplyPct": safe_float(a0.get("supplyPct")),
+                "funds": [f.get("ticker") for f in a0.get("funds", []) if f.get("ticker")],
+            }
+        etf_meta_as_of = (etf_meta or {}).get("asOf")
+
         raw_days = (flows_json or {}).get("days", [])
         if raw_days:
-            # Exclude today if today has not reported yet (netFlowUsdM == 0 and date >= today_str)
-            filtered_days = [
-                d for d in raw_days if not (d.get("date") == today_str and safe_float(d.get("netFlowUsdM")) == 0.0)
-            ][-30:]
+            filtered_days = []
+            for d in raw_days:
+                d_str = d.get("date")
+                flow_m = safe_float(d.get("netFlowUsdM"))
+                if not d_str:
+                    continue
+                if d_str >= today_str and (flow_m is None or flow_m == 0.0):
+                    continue
+                if (
+                    d_str == yesterday_str
+                    and (flow_m is None or flow_m == 0.0)
+                    and isinstance(etf_meta_as_of, str)
+                    and len(etf_meta_as_of) >= 10
+                    and etf_meta_as_of[:10] < yesterday_str
+                ):
+                    continue
+                filtered_days.append(d)
+            filtered_days = filtered_days[-30:]
             etf_flows = []
             for row in filtered_days:
                 d_str = row.get("date")
@@ -933,16 +1047,6 @@ def fetch_all():
                         "netFlowHype": flow_hype,
                     }
                 )
-
-        if holdings_json and isinstance(holdings_json.get("assets"), list) and holdings_json["assets"]:
-            a0 = holdings_json["assets"][0]
-            etf_meta = {
-                "asOf": a0.get("asOf"),
-                "netAssetsUsd": safe_float(a0.get("netAssetsUsd")),
-                "coinsHeld": safe_float(a0.get("coins")),
-                "supplyPct": safe_float(a0.get("supplyPct")),
-                "funds": [f.get("ticker") for f in a0.get("funds", []) if f.get("ticker")],
-            }
 
     # -------------------------------------------------------------------------
     # 3. Whale Unstaking Queue (Hypurrscan /unstakingQueue, future 7 days)
